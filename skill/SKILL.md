@@ -17,8 +17,11 @@ herdr-cos worker start --role <役割> [--prompt-file <file>] [--new] --json
 
 ## 連絡と待ち合わせ
 
-- ワーカーは結果をファイルに書き、そのパスを `hc send <親の端末>` で返す。
-- 親は `hc wait --children any` で子の終了か `blocked` を待つ。
+- `worker start` で起動したワーカーは `pane.split` のペインで動き、hc の子にならない。`hc wait --children` では待てないので、端末を指定して待つ。
+- 起動したら、`worker start --json` の結果の `placement.terminal`（例 `t9`）と `session`（例 `s3`）を控える。同じ役割が稼働中で選ぶだけだったとき（`worker: "running"`）も `placement.terminal` に既存の端末が入る。
+- ワーカーごとに `hc wait <placement.terminal> --json --timeout <秒>` で待つ。端末の終了・ターンの終わり・`blocked`・`error` で戻る。何人も並べたときは 1 人ずつ待つ。
+- 戻ったら、または `--timeout` で戻ったら、`herdr-cos status --json` でそのセッションを確かめる。`running: false` なら終わっている（ペインはシェルに戻って残るので、端末が残っていることは終わっていない理由にならない）。`running: true` で `live.state` が `blocked`・`error` なら止まっている。まだ `working` なら、もう一度 `hc wait` する。
+- ワーカーは結果を `report.md` などのファイルに書き、`cos task update --report` で記録する。急ぎで知らせたいときだけ、そのパスを `hc send <親の端末>` で送る（親の端末は親の `HC_TERMINAL_ID`）。
 - 進捗は `cos task update --progress n/m --note "…"`、結果は `cos task update --report report.md`、判断待ちは `cos task update --status waiting --note "…"`。
 
 ## 上限などで止まったとき

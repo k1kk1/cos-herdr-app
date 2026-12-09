@@ -443,9 +443,10 @@ tasks/fix-login/repos/…     変化なし（既存の worktree で再開）</co
  │    → {pane: p…, terminal: t9}
  ├─ herdr-app do pane.rename {pane: p…, name: &quot;review:claude&quot;}
  └─ cos task show を最大 5 秒読んで新しいセッション s3 を結果に入れる
-返却：ワーカーが cos task update --progress 2/5 --report report.md
-      → リード・オーケストレーターは herdr-cos status と report.md で確かめる</code></pre>
-      <ul class="note uc-notes"><li>同じ役割のセッションが稼働中なら新しく作らず そのペインを <code>tab.select</code>・<code>pane.focus</code> で選ぶ</li><li><code>--new</code>：稼働中でも番号付きの役割（<code>review-2</code>）で並べて起動</li><li><code>--prompt-file &lt;file&gt;</code>：最初の指示に足す内容を <code>cos task start</code> へ渡す</li><li><code>--retry-of &lt;sN&gt;</code>：止まった <code>sN</code> の次の候補を選び <code>cos task start --retry-of</code> で記録する</li><li>呼び出し元がタスクのタブでない（オーケストレーターのタブなど）：<code>not_task_tab</code>（2）で何も開かない</li><li>同じタブに同じ名前のペインがあれば <code>review-2:claude</code></li><li><code>--agent</code> を付ければ <code>routing.toml</code> は読まない</li><li><code>HERDR_PANE_ID</code> がない（Herdr App の外）：<code>herdr_unavailable</code> で止め 端末の <code>cos task start --role</code> を示す</li><li>ワーカーは hc の子にならない（待ち合わせは <code>status</code> と <code>report.md</code>） 向きは Herdr App のレイアウトが決める</li><li>孫ワーカーはタスクの依頼に書かれたときだけ</li></ul>
+待ち合わせ：hc wait t9 --json --timeout 600   （placement.terminal を端末ごとに）
+      → 戻ったら herdr-cos status --json で s3 の running・live.state を確かめる
+返却：ワーカーが cos task update --progress 2/5 --report report.md</code></pre>
+      <ul class="note uc-notes"><li>同じ役割のセッションが稼働中なら新しく作らず そのペインを <code>tab.select</code>・<code>pane.focus</code> で選ぶ</li><li><code>--new</code>：稼働中でも番号付きの役割（<code>review-2</code>）で並べて起動</li><li><code>--prompt-file &lt;file&gt;</code>：最初の指示に足す内容を <code>cos task start</code> へ渡す</li><li><code>--retry-of &lt;sN&gt;</code>：止まった <code>sN</code> の次の候補を選び <code>cos task start --retry-of</code> で記録する</li><li>呼び出し元がタスクのタブでない（オーケストレーターのタブなど）：<code>not_task_tab</code>（2）で何も開かない</li><li>同じタブに同じ名前のペインがあれば <code>review-2:claude</code></li><li><code>--agent</code> を付ければ <code>routing.toml</code> は読まない</li><li><code>HERDR_PANE_ID</code> がない（Herdr App の外）：<code>herdr_unavailable</code> で止め 端末の <code>cos task start --role</code> を示す</li><li>ワーカーは hc の子にならない（<code>hc wait --children</code> は使えず 結果の <code>placement.terminal</code> を <code>hc wait &lt;端末&gt;</code> で待ってから <code>status</code> で確かめる） 向きは Herdr App のレイアウトが決める</li><li>孫ワーカーはタスクの依頼に書かれたときだけ</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="ワーカーを起動する のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>役割ごとの候補・<code>differ_from</code>・<code>[fallback] max_chain</code></td><td><code>routing.toml</code></td></tr>

@@ -47,7 +47,7 @@
 - タブとペインの `argv` は常に `cos` コマンドにする（ロック・作業フォルダ・記録・ルールの除外をコアが担う）
 - ペインの作業フォルダはコアが決める（`pane.split` に `folder` 引数がないため `cos task start` が移る）
 - `pane.split` は argv をそのまま実行するので 連携層が `/bin/zsh -lic '"$@"; exec "$0" -li'` で包む（`tab.new` と同じ包み方 ログインシェルの PATH がないとフックが動かない） 向きの指定は実機では効かず Herdr App のレイアウトが決める
-- リードもワーカーも hc の親子にはならない（段 0 の H2） 待ち合わせは `herdr-cos status` と `report.md`、連絡は端末を指定した `hc send` で行う
+- リードもワーカーも hc の親子にはならない（段 0 の H2）ので `hc wait --children` は使えない 待ち合わせは `worker start --json` の `placement.terminal` を `hc wait <端末>` で端末ごとに待ち 戻ったら `herdr-cos status` で `running`・`live.state` を確かめる 連絡は端末を指定した `hc send` で行う
 - 孫ワーカーの起動はタスクの依頼に書かれたときだけ行う
 
 ### 命名
@@ -173,7 +173,7 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 | worktree 作成 | Orca が作る | Herdr App の New worktree（既定 `~/.herdr/worktrees`） | コアの `cos task new` |
 | 依頼の受け渡し | `--spec`・`--spec-file` | `cos task start` の最初の指示 | `brief.md` を `cos task start` が最初の指示に入れる |
 | 返却 | `worker_done` | `hc send <親>` | `report.md` と `cos task update --report` |
-| 待ち合わせ | Orca が親を起こす | なし（ワーカーは hc の子にならない） | `herdr-cos status` と `report.md` |
+| 待ち合わせ | Orca が親を起こす | `hc wait <端末>`（ワーカーは hc の子にならないので端末ごと） | `placement.terminal` を待ち `herdr-cos status` と `report.md` で確かめる |
 | 状態の確認 | `worker-show`・`worker-read` | `hc get`・`hc read` | `herdr-cos status` |
 | 再開 | なし | なし | `herdr-cos task resume`（コアが会話 ID で続ける） |
 | 再試行 | `--retry-of` | なし | コアの `retry_of` 記録と `routing.toml` の候補 |
