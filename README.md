@@ -11,6 +11,7 @@ herdr-cos project open <slug>                 # スペース <slug> とタブ or
 herdr-cos project new <slug> [--root <path> | --clone <url>] [--name <名前>] [--memory]
 herdr-cos task open <task> [--project <slug>] # タブ <task> で cos task start <task> --role lead
 herdr-cos task new [<task>] --project <slug> [--title <題名>] [--repo <name>]... [--base <ref>] [--brief <file>]
+herdr-cos task resume <task> [--project <slug>]  # 止まったリードを cos task resume で再開（稼働中なら選ぶだけ）
 herdr-cos task done <task> [--project <slug>] [--note <文>]   # cos task done。タブは閉じずに示すだけ
 herdr-cos worker start --role <役割> [--task <task>] [--project <slug>] [--agent <a> [--model <m>] [--effort <e>]]
 herdr-cos status [--project <slug>]           # タスクの進み具合とセッションをタブ・ペインと突き合わせて一覧
@@ -32,14 +33,20 @@ herdr-cos --skill                             # 委任の手順 skill/SKILL.md �
 | オーケストレーター稼働中 | 作らずに、コアのロックの pid を持つ端末（`hc get` の pid とその親プロセスで照合）があるタブを選ぶ。タブ名では判断しないので、停止した `orchestrator` と稼働中の `orchestrator-2` が並んでいても後者を選ぶ。見つからなければスペースだけ選び、タブは選ばない |
 | オーケストレーター停止中 | タブ `orchestrator` を開く。停止した同名タブがあれば残して `orchestrator-2` から番号を付ける |
 | リード稼働中 | コアの `lead.pid` を持つ端末のタブを（名前を変えたタブでも）選ぶ。見つからなければスペースだけ選び、同名のタブは選ばず新しくも作らない |
-| リード停止中でタスク名のタブがある | そのタブを選ぶだけ |
-
-pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上限にします。
-| タブがない | `tab.new {space, name: <task>, folder, argv: cos task start … --role lead}` |
+| リード停止中でタスク名のタブがある（`task open`） | そのタブを選ぶだけ |
+| タブがない（`task open`） | `tab.new {space, name: <task>, folder, argv: cos task start … --role lead}` |
+| `task resume` でリード稼働中 | `task open` と同じく、そのタブを選ぶだけ（コアは呼ばない） |
+| `task resume` でリード停止中 | 先に `cos task resume <task> --role lead --print --json` でコアに確かめる。タスク名のタブがあればそれを選び、中のペインを `pane.split` で分割して `cos task resume <task> --project <slug> --role lead` を起動する。タブがなければ `tab.new` で同じ argv を起動する |
 | タスク ID がすでにある | コアが終了コード 4 を返し、何も開かない（番号は付けない） |
 | コアが失敗 | Herdr App には何もしない。コアの終了コードを返す |
 
-全体用タスク（`--global`）は Phase 1 では扱いません。
+pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上限にします。全体用タスク（`--global`）は扱いません。
+
+`task resume` で会話を続けるかはコアが決めます。同じ役割の直前のセッションが同じエージェントで会話 ID を持っていればその会話を続け（claude `--resume`・pi `--session-id`・codex `codex resume`）、なければ進み具合のメモと `report.md` を最初の指示に入れて新しく起動します。結果の `resume{from, conversation, agent}` にどちらになったかが出ます。
+
+タスクのセッション（リード・ワーカー）は、作業フォルダより上にある作業場所の `AGENTS.md` などを読まずに起動します。外すのはコアの `cos task start|resume` で、連携層は何もしません（claude は `claudeMdExcludes`、pi は同梱の拡張、codex・antigravity は元から読まない）。タスクのセッションにも当てたい決まりは作業場所の `AGENTS.task.md` に置きます。
+
+まだ作っていないもの：`--focus`（画面を切り替えずに開く）、止まったタブのシェルへ `hc send` で入れ直す動き、`herdr-cos setup`、`task clean` の連携。
 
 ## ワーカーのペインと状態の一覧
 

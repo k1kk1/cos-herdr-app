@@ -148,7 +148,7 @@ table.rules td:first-child { width: 58%; }
 <a class="skip-link" href="#main">本文へ移動</a>
 <aside class="sidebar" aria-label="目次">
   <div class="brand"><span class="brand-mark" aria-hidden="true">C</span>COS × HERDR</div>
-  <nav aria-label="ページ内目次"><a href="#overview"><span>00</span>全体の構成</a><a href="#uc-project-new"><span>01</span>プロジェクトを作る</a><a href="#uc-project-open"><span>02</span>プロジェクトを開く</a><a href="#uc-task-new"><span>03</span>タスクを作る</a><a href="#uc-task-open"><span>04</span>タスクを開く</a><a href="#uc-worker"><span>05</span>ワーカー起動</a><a href="#uc-status"><span>06</span>状態の確認</a><a href="#uc-done-clean"><span>07</span>完了と片付け</a><a href="#uc-double"><span>08</span>二重起動防止</a><a href="#uc-memory"><span>09</span>COS Memory</a><a href="#rules"><span>10</span>ルールの置き場所</a></nav>
+  <nav aria-label="ページ内目次"><a href="#overview"><span>00</span>全体の構成</a><a href="#uc-project-new"><span>01</span>プロジェクトを作る</a><a href="#uc-project-open"><span>02</span>プロジェクトを開く</a><a href="#uc-task-new"><span>03</span>タスクを作る</a><a href="#uc-task-open"><span>04</span>タスクを開く</a><a href="#uc-task-resume"><span>05</span>タスクの再開</a><a href="#uc-worker"><span>06</span>ワーカー起動</a><a href="#uc-status"><span>07</span>状態の確認</a><a href="#uc-done-clean"><span>08</span>完了と片付け</a><a href="#uc-double"><span>09</span>二重起動防止</a><a href="#uc-memory"><span>10</span>COS Memory</a><a href="#rules"><span>11</span>ルールの置き場所</a></nav>
 </aside>
 <main class="page" id="main">
 <header class="masthead" id="top">
@@ -159,7 +159,7 @@ table.rules td:first-child { width: 58%; }
     <li>仕様の正本：chief-of-staff の <a href="https://github.com/k1kk1/chief-of-staff/blob/main/docs/orchestrator/cos-project-task-design.md"><code>cos-project-task-design.md</code></a>（コマンドと JSON 契約）・<a href="operation.md"><code>docs/operation.md</code></a>（Herdr App での運用）</li>
     <li>連携層：このリポジトリ cos-herdr-app（CLI <code>bin/herdr-cos</code> と Mod）</li>
   </ul>
-  <p class="key"><span class="tag tag-p1">Phase 1 実装済み</span><span class="tag tag-plan">予定 Phase 2</span><span class="tag tag-plan">予定 Phase 3</span><span class="tag tag-tentative">仮</span>まだない置き場所</p>
+  <p class="key"><span class="tag tag-p1">実装済み</span><span class="tag tag-plan">予定</span>連携層でまだ作っていないもの（<code>--focus</code>・止まったタブへの入れ直し・<code>herdr-cos setup</code>・<code>task clean</code> の連携）</p>
   <p class="key">画面の図：<span><span class="lg lg-new">新</span>今回できたもの（破線）</span><span><span class="lg lg-act">選択</span>前面に出たもの（太枠）</span><span><span class="lg lg-stop">終了</span>終了・停止（灰色）</span></p>
 </header>
 
@@ -195,7 +195,7 @@ table.rules td:first-child { width: 58%; }
   <rect class="mem-box" x="480" y="140" width="270" height="90" rx="6"/>
   <text class="mem-h" x="492" y="164">Herdr App</text>
   <text class="mem-s" x="492" y="184">herdr-app do space.new / tab.new</text>
-  <text class="mem-s" x="492" y="202">hc run・hc ls・hc get</text>
+  <text class="mem-s" x="492" y="202">pane.split・pane.rename・hc get</text>
   <text class="mem-s" x="492" y="220">argv は常に cos コマンド</text>
 
   <line class="mem-line" x1="160" y1="55" x2="216" y2="100" marker-end="url(#ah2)"/>
@@ -211,15 +211,15 @@ table.rules td:first-child { width: 58%; }
     <tbody>
       <tr><th scope="row">プロジェクト</th><td>スペース（folder = <code>~/COS/projects/&lt;slug&gt;</code>）</td><td><code>&lt;slug&gt;</code></td><td>—</td></tr>
       <tr><th scope="row">オーケストレーター</th><td>スペースの先頭タブ</td><td><code>orchestrator</code></td><td><code>cos start --project &lt;slug&gt;</code></td></tr>
-      <tr><th scope="row">タスク</th><td>スペース内のタブ</td><td>タスク ID（例 <code>fix-login</code>）</td><td><code>cos task start &lt;task&gt; --role lead</code></td></tr>
-      <tr><th scope="row">ワーカー <span class="tag tag-plan">予定 Phase 2</span></th><td>タスクのタブ内の分割ペイン</td><td><code>役割:エージェント</code>（例 <code>review:claude</code>）</td><td><code>cos task start &lt;task&gt; --role &lt;役割&gt;</code></td></tr>
+      <tr><th scope="row">タスク</th><td>スペース内のタブ</td><td>タスク ID（例 <code>fix-login</code>）</td><td><code>cos task start &lt;task&gt; --role lead</code>（再開は <code>cos task resume</code>）</td></tr>
+      <tr><th scope="row">ワーカー</th><td>タスクのタブ内の分割ペイン（<code>pane.split</code>）</td><td><code>役割:エージェント</code>（例 <code>review:claude</code>）</td><td><code>cos task start &lt;task&gt; --role &lt;役割&gt; --agent &lt;a&gt; --parent &lt;s番号&gt;</code></td></tr>
     </tbody></table></div>
   <ul class="note uc-notes">
     <li>パレット：1 項目「COS: プロジェクト・タスクを開く／作る…」</li>
     <li>ダイアログ：1 プロジェクトを開く・2 プロジェクトを作る・3 タスクを開く・4 タスクを作る</li>
-    <li>hc 端末は名前を付けず ラベル <code>cos.project</code>・<code>cos.task</code>・<code>cos.role</code>・<code>cos.session</code> で判定</li>
+    <li>判定はコアのロックの pid とセッションの <code>host_env</code>（<code>HERDR_PANE_ID</code>・<code>HC_TERMINAL_ID</code>）で行い 名前は表示用 hc 端末には名前を付けない（コロンを使えないため）</li>
     <li>利用者が付け直した名前は上書きしない</li>
-    <li>全体用タスク（<code>--global</code>）は Phase 1 の連携層では未対応</li>
+    <li>全体用タスク（<code>--global</code>）は連携層では未対応</li><li>端末から：<code>herdr-cos task resume</code>・<code>worker start</code>・<code>status</code>・<code>task done</code>・<code>routing</code>・<code>config check</code>・<code>--skill</code></li><li>タスクのセッション（リード・ワーカー）は作業場所の <code>AGENTS.md</code> を読まずに起動する（10 章）</li>
   </ul>
   <h3>セットアップ</h3>
   <p class="note">cos-herdr-app は <code>git clone</code> で手で取らず <code>cos project new</code> で clone と COS への登録を同時に行う（詳細は README のセットアップ）</p>
@@ -241,7 +241,7 @@ cos hook status &lt;agent&gt;</code></pre>
 </section>
 
 <section class="section" id="uc-project-new" aria-labelledby="uc-project-new-t">
-  <div class="section-heading"><span class="section-number">01</span><h2 id="uc-project-new-t">プロジェクトを作って開く</h2><span class="tag tag-p1">Phase 1 実装済み</span></div>
+  <div class="section-heading"><span class="section-number">01</span><h2 id="uc-project-new-t">プロジェクトを作って開く</h2><span class="tag tag-p1">実装済み</span></div>
   <div class="uc-grid">
     <div class="uc-col">
       <h3>プロンプト</h3>
@@ -278,7 +278,7 @@ cos hook status &lt;agent&gt;</code></pre>
 </section>
 
 <section class="section" id="uc-project-open" aria-labelledby="uc-project-open-t">
-  <div class="section-heading"><span class="section-number">02</span><h2 id="uc-project-open-t">プロジェクトを開く</h2><span class="tag tag-p1">Phase 1 実装済み</span></div>
+  <div class="section-heading"><span class="section-number">02</span><h2 id="uc-project-open-t">プロジェクトを開く</h2><span class="tag tag-p1">実装済み</span></div>
   <p class="note">スペースは folder で探す オーケストレーターの稼働中と停止中で結果が分かれる</p>
   <div class="uc-grid">
     <div class="uc-col">
@@ -297,7 +297,7 @@ cos hook status &lt;agent&gt;</code></pre>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="プロジェクトを開く のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>1 スコープ 1 オーケストレーター・開き直しの既定動作</td><td><code>~/COS/AGENTS.md</code></td></tr>
-        <tr><td>名前が重なったとき（スペースは folder・タブは ID とラベルで判定）</td><td><code>docs/operation.md</code></td></tr>
+        <tr><td>名前が重なったとき（スペースは folder・稼働中のタブはロックの pid で判定）</td><td><code>docs/operation.md</code></td></tr>
         <tr><td>Memory の読み込みは project scope</td><td><code>~/.cos/AGENTS.project.md</code></td></tr>
       </tbody></table></div>
     </div>
@@ -312,7 +312,7 @@ cos hook status &lt;agent&gt;</code></pre>
 </section>
 
 <section class="section" id="uc-task-new" aria-labelledby="uc-task-new-t">
-  <div class="section-heading"><span class="section-number">03</span><h2 id="uc-task-new-t">タスクを作る</h2><span class="tag tag-p1">Phase 1 実装済み</span></div>
+  <div class="section-heading"><span class="section-number">03</span><h2 id="uc-task-new-t">タスクを作る</h2><span class="tag tag-p1">実装済み</span></div>
   <div class="uc-grid">
     <div class="uc-col">
       <h3>プロンプト</h3>
@@ -328,15 +328,15 @@ herdr-cos task new fix-login --project chief-of-staff \
                &quot;--project&quot;, &quot;chief-of-staff&quot;, &quot;--role&quot;, &quot;lead&quot;]}
       └─ タブの中の cos task start：リードのロック → sessions に s1
          → status: active → worktree へ移ってエージェントを起動</code></pre>
-      <ul class="note uc-notes"><li>タスク ID が既にある：コアが <code>conflict</code>（4）を返し 何も開かない（番号は付けない）</li><li>同じ引数の再実行：<code>created: false</code> で既存を返す</li><li>リードのエージェント：Phase 1 は <code>config.toml</code> の既定 Phase 2 から <code>routing.toml</code> の <code>[roles.lead]</code> を明示</li></ul>
+      <ul class="note uc-notes"><li>タスク ID が既にある：コアが <code>conflict</code>（4）を返し 何も開かない（番号は付けない）</li><li>同じ引数の再実行：<code>created: false</code> で既存を返す</li><li>リードのエージェント：<code>config.toml</code> の既定（<code>[projects.&lt;slug&gt;] agent</code> &gt; <code>[default] agent</code>）</li><li>リードは作業場所のルールを読まず worktree のルールと <code>AGENTS.task.md</code> を読む</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを作る のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
-        <tr><td>委任の前に Goal・Context・Constraints・Done when を整理</td><td><code>~/COS/AGENTS.md</code></td></tr>
+        <tr><td>委任の前に Goal・Context・Constraints・Done when を整理（オーケストレーターが読む）</td><td><code>~/COS/AGENTS.md</code></td></tr>
         <tr><td>範囲：<code>~/src</code> を直接編集しない・<code>repos/</code> は管理用 checkout</td><td><code>~/COS/AGENTS.md</code></td></tr>
-        <tr><td>委任の手順 <span class="tag tag-plan">予定 Phase 2</span></td><td><code>herdr-cos --skill</code><span class="tag tag-tentative">仮</span></td></tr>
-        <tr><td>リードのエージェント（Phase 1）：<code>[projects.&lt;slug&gt;] agent</code> &gt; <code>[default] agent</code></td><td><code>~/.cos/config.toml</code></td></tr>
-        <tr><td>リードのエージェント <span class="tag tag-plan">予定 Phase 2</span>：<code>[roles.lead] candidates</code></td><td><code>routing.toml</code><span class="tag tag-tentative">仮</span></td></tr>
-        <tr><td>案件固有の承認・検証</td><td><code>~/COS/projects/&lt;slug&gt;/AGENTS.md</code></td></tr>
+        <tr><td>委任の手順</td><td><code>herdr-cos --skill</code></td></tr>
+        <tr><td>リードのエージェント：<code>[projects.&lt;slug&gt;] agent</code> &gt; <code>[default] agent</code></td><td><code>~/.cos/config.toml</code></td></tr>
+        <tr><td>リードに読ませないもの：作業フォルダより上の <code>AGENTS.md</code>・<code>CLAUDE.md</code> など</td><td><code>cos task start</code>（コア）</td></tr>
+        <tr><td>タスクのセッションの決まり（任意）</td><td><code>~/COS/AGENTS.task.md</code>・<code>~/COS/projects/&lt;slug&gt;/AGENTS.task.md</code></td></tr>
       </tbody></table></div>
     </div>
     <div class="uc-col">
@@ -355,7 +355,7 @@ herdr-cos task new fix-login --project chief-of-staff \
 </section>
 
 <section class="section" id="uc-task-open" aria-labelledby="uc-task-open-t">
-  <div class="section-heading"><span class="section-number">04</span><h2 id="uc-task-open-t">タスクを開く</h2><span class="tag tag-p1">Phase 1 実装済み</span><span class="tag tag-plan">予定 Phase 2（resume）</span></div>
+  <div class="section-heading"><span class="section-number">04</span><h2 id="uc-task-open-t">タスクを開く</h2><span class="tag tag-p1">実装済み</span></div>
   <p class="note">タブがなければ開いてリードを起動 リードの稼働中は選ぶだけ</p>
   <div class="uc-grid">
     <div class="uc-col">
@@ -367,13 +367,8 @@ herdr-cos task new fix-login --project chief-of-staff \
  │    → cos.task/1（task.lead.running・pid）
  ├─ リード稼働中：lead.pid を持つ端末のタブを tab.select（名前を変えたタブでも）
  ├─ 停止中・タブ fix-login あり：そのタブを選ぶだけ
- └─ タブなし：tab.new {name: &quot;fix-login&quot;, argv: cos task start … --role lead}
-
-【予定 Phase 2】herdr-cos task resume fix-login
- ├─ cos task show fix-login --json
- └─ タブで cos task resume fix-login
-      （status を active に戻す・conversation_id があれば会話を再開）</code></pre>
-      <ul class="note uc-notes"><li>稼働中の端末のタブが見つからない：スペースだけ選び タブは作らない</li></ul>
+ └─ タブなし：tab.new {name: &quot;fix-login&quot;, argv: cos task start … --role lead}</code></pre>
+      <ul class="note uc-notes"><li>稼働中の端末のタブが見つからない：スペースだけ選び タブは作らない</li><li>止まったリードを続きから動かすのは <a href="#uc-task-resume">05 タスクを再開する</a></li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを開く のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>二重起動防止はスコープ別の排他ロックで COS 本体が担う</td><td><code>~/COS/AGENTS.md</code></td></tr>
@@ -390,8 +385,46 @@ tasks/fix-login/repos/…     変化なし（既存の worktree で起動）</co
   </div>
 </section>
 
+<section class="section" id="uc-task-resume" aria-labelledby="uc-task-resume-t">
+  <div class="section-heading"><span class="section-number">05</span><h2 id="uc-task-resume-t">タスクを再開する</h2><span class="tag tag-p1">実装済み</span></div>
+  <p class="note">止まったリードを同じエージェントの会話の続きから動かす リードの稼働中は選ぶだけ</p>
+  <div class="uc-grid">
+    <div class="uc-col">
+      <h3>プロンプト</h3>
+      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>昨日止まった fix-login を続きから再開して</q></li><li><span class="who">オーナー → オーケストレーター</span><q>上限で止まったリードを戻して</q></li></ul>
+      <h3>コマンド</h3>
+      <pre class="code-block"><code>herdr-cos task resume fix-login --project chief-of-staff --json
+ ├─ cos task show fix-login --project chief-of-staff --json
+ ├─ リード稼働中：lead.pid を持つ端末のタブを tab.select（コアの resume は呼ばない）
+ ├─ cos task resume fix-login --project chief-of-staff --role lead --print --json
+ │    → cos.launch-plan/1（resume: {from: s1, conversation: true}）
+ │      失敗（done のタスク・非対応のエージェントなど）なら何も開かない
+ ├─ タブ fix-login あり：tab.select → pane.split {pane: そのタブのペイン,
+ │      argv: /bin/zsh -lic … cos task resume fix-login … --role lead}
+ └─ タブなし：tab.new {name: &quot;fix-login&quot;, argv: cos task resume … --role lead}
+      └─ ペインの中の cos task resume：リードのロック → sessions に s2
+         → 会話 ID で続ける（claude --resume・pi --session-id・codex resume）</code></pre>
+      <ul class="note uc-notes"><li>会話を続けられない（会話 ID がない・エージェントが違う・antigravity）：新しく起動し 最初の指示に前のセッション ID・<code>progress.note</code>・<code>report.md</code> を入れる</li><li>結果の <code>resume.conversation</code> がどちらになったかを示す</li><li>作業場所のルールを外す引数は <code>resume</code> にも付く（コアが付ける）</li></ul>
+      <h3>ルール</h3>
+      <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを再開する のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
+        <tr><td><code>planned</code>・<code>active</code>・<code>waiting</code> から <code>active</code> に戻して起動 リードのロック使用中は <code>locked</code>（3）</td><td><code>cos-project-task-design.md</code></td></tr>
+        <tr><td>同じ役割の直前のセッションが同じエージェントで会話 ID を持てば その会話を続ける</td><td><code>cos-project-task-design.md</code></td></tr>
+        <tr><td>エージェントを省くと直前のセッションのエージェント</td><td><code>cos task resume</code>（コア）</td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="uc-col">
+      <h3>画面</h3>
+      <div class="scr-strip three"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：タブ fix-login のリードは終了している"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="105.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active" x="214.0" y="9" width="83.0" height="21" rx="3"/><text class="scr-t" x="222.0" y="23">fix-login</text><rect class="scr-pane is-stopped" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-stopmark" x="345.0" y="56.0" text-anchor="end">終了</text><text class="scr-cmd" x="111.0" y="70.0">cos task start fix-login --role lead</text></svg><figcaption><b>前</b> リードは終了</figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（タブあり）：同じタブに再開したリードのペインが増える"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="105.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active" x="214.0" y="9" width="83.0" height="21" rx="3"/><text class="scr-t" x="222.0" y="23">fix-login</text><rect class="scr-pane is-stopped" x="104.0" y="40.0" width="122.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-stopmark" x="219.0" y="56.0" text-anchor="end">終了</text><text class="scr-cmd" x="111.0" y="70.0">cos task start</text><text class="scr-cmd" x="111.0" y="81.0">fix-login --role lead</text><rect class="scr-pane is-new" x="230.0" y="40.0" width="122.0" height="158.0" rx="4"/><text class="scr-pn" x="237.0" y="56.0">lead:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="237.0" y="70.0">cos task resume</text><text class="scr-cmd" x="237.0" y="81.0">fix-login --role lead</text></svg><figcaption><b>後（タブあり）</b> 同じタブにペイン</figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（タブなし）：タブ fix-login を作って cos task resume"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="105.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active is-new" x="214.0" y="9" width="95.0" height="21" rx="3"/><text class="scr-t" x="222.0" y="23">fix-login</text><text class="scr-newmark" x="303.0" y="23" text-anchor="end">新</text><rect class="scr-pane is-new" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="111.0" y="70.0">cos task resume fix-login --project</text><text class="scr-cmd" x="111.0" y="81.0">chief-of-staff --role lead</text></svg><figcaption><b>後（タブなし）</b></figcaption></figure></div>
+      <h3>フォルダ</h3>
+      <pre class="code-block"><code>tasks/fix-login/task.json   status → active・sessions に s2 {role: lead, conversation_id: s1 と同じ}
+                            events に session {resumed: s1, conversation: true}
+tasks/fix-login/repos/…     変化なし（既存の worktree で再開）</code></pre>
+    </div>
+  </div>
+</section>
+
 <section class="section" id="uc-worker" aria-labelledby="uc-worker-t">
-  <div class="section-heading"><span class="section-number">05</span><h2 id="uc-worker-t">ワーカーを起動する</h2><span class="tag tag-plan">予定 Phase 2</span></div>
+  <div class="section-heading"><span class="section-number">06</span><h2 id="uc-worker-t">ワーカーを起動する</h2><span class="tag tag-p1">実装済み</span></div>
   <div class="uc-grid">
     <div class="uc-col">
       <h3>プロンプト</h3>
@@ -400,21 +433,25 @@ tasks/fix-login/repos/…     変化なし（既存の worktree で起動）</co
       <pre class="code-block"><code>herdr-cos worker start --role review --json      （リードのペインから）
  ├─ routing.toml [roles.review] candidates = [claude, gemini-4-neon, codex]
  │    differ_from = &quot;impl&quot;（impl:codex と別系統）→ claude
- ├─ cos task start fix-login --role review --agent claude --print --json
- │    → cos.launch-plan/1（lock: null・record: s3）
- └─ hc run --bg --parent &lt;リードの端末&gt;
-        --label herdr.space=… --label herdr.tab=…
-        --label cos.task=fix-login --label cos.role=review
-        -- cos task start fix-login --role review --agent claude
-    （代替：herdr-app do pane.split {pane, argv}）
-返却：ワーカー → hc send &lt;リード&gt;（report のパス）
-      → リードが cos task update --progress 2/5 --report report.md</code></pre>
-      <ul class="note uc-notes"><li>ワーカーにロックはない 同じ役割が稼働中なら連携層が <code>review-2:claude</code> と番号を付ける</li><li><code>--outlive-parent</code> は付けない（リードが終われば一緒に終わる）</li><li>孫ワーカーはタスクの依頼に書かれたときだけ</li></ul>
+ ├─ cos task show fix-login --json   → 稼働中の review があれば選ぶだけ
+ ├─ cos task start fix-login --project chief-of-staff --role review
+ │      --agent claude --parent s1 --print --json
+ │    → cos.launch-plan/1（lock: null） 失敗ならペインを作らない
+ ├─ herdr-app do pane.split {pane: $HERDR_PANE_ID, direction: &quot;right&quot;,
+ │      argv: /bin/zsh -lic … cos task start fix-login … --role review
+ │            --agent claude --parent s1}
+ │    → {pane: p…, terminal: t9}
+ ├─ herdr-app do pane.rename {pane: p…, name: &quot;review:claude&quot;}
+ └─ cos task show を最大 5 秒読んで新しいセッション s3 を結果に入れる
+返却：ワーカーが cos task update --progress 2/5 --report report.md
+      → リード・オーケストレーターは herdr-cos status と report.md で確かめる</code></pre>
+      <ul class="note uc-notes"><li>同じ役割のセッションが稼働中なら新しく作らず そのペインを <code>tab.select</code>・<code>pane.focus</code> で選ぶ</li><li>同じタブに同じ名前のペインがあれば <code>review-2:claude</code></li><li><code>--agent</code> を付ければ <code>routing.toml</code> は読まない</li><li><code>HERDR_PANE_ID</code> がない（Herdr App の外）：<code>herdr_unavailable</code> で止め 端末の <code>cos task start --role</code> を示す</li><li>ワーカーは hc の子にならない（待ち合わせは <code>status</code> と <code>report.md</code>） 向きは Herdr App のレイアウトが決める</li><li>孫ワーカーはタスクの依頼に書かれたときだけ</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="ワーカーを起動する のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
-        <tr><td>役割ごとの候補・<code>differ_from</code>・<code>[fallback] max_chain</code></td><td><code>routing.toml</code><span class="tag tag-tentative">仮</span></td></tr>
-        <tr><td>委任の手順（起動・返却・待ち合わせ・切り替え）</td><td><code>herdr-cos --skill</code><span class="tag tag-tentative">仮</span></td></tr>
-        <tr><td>利用者が足す委任の決まり（任意）</td><td><code>delegation.md</code><span class="tag tag-tentative">仮</span></td></tr>
+        <tr><td>役割ごとの候補・<code>differ_from</code>・<code>[fallback] max_chain</code></td><td><code>routing.toml</code></td></tr>
+        <tr><td>委任の手順（起動・返却・待ち合わせ・切り替え）</td><td><code>herdr-cos --skill</code></td></tr>
+        <tr><td>利用者が足す委任の決まり（任意）</td><td><code>delegation.md</code></td></tr>
+        <tr><td>ワーカーに読ませないもの：作業フォルダより上の作業場所のルール</td><td><code>cos task start</code>（コア）</td></tr>
         <tr><td>独立した検証は別エージェントで行う</td><td><code>~/COS/AGENTS.md</code></td></tr>
       </tbody></table></div>
     </div>
@@ -430,24 +467,29 @@ tasks/fix-login/repos/…     共有（present の worktree が 1 つならそ�
 </section>
 
 <section class="section" id="uc-status" aria-labelledby="uc-status-t">
-  <div class="section-heading"><span class="section-number">06</span><h2 id="uc-status-t">状態を確かめる</h2><span class="tag tag-plan">予定 Phase 2</span></div>
-  <p class="note">コアの記録と Herdr App のライブ状態（working・blocked など）を突き合わせる</p>
+  <div class="section-heading"><span class="section-number">07</span><h2 id="uc-status-t">状態を確かめる</h2><span class="tag tag-p1">実装済み</span></div>
+  <p class="note">コアの記録（進み具合・セッション）と Herdr App のペインの状態（working・blocked など）を突き合わせる</p>
   <div class="uc-grid">
     <div class="uc-col">
       <h3>プロンプト</h3>
       <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>chief-of-staff のタスクの進み具合を教えて</q></li></ul>
       <h3>コマンド</h3>
       <pre class="code-block"><code>herdr-cos status --project chief-of-staff --json
- ├─ cos task list --project chief-of-staff --json   → 記録
- ├─ hc ls --json                                    → 端末のライブ状態
- └─ herdr-app ls                                    → スペース・タブ・ペイン
- → cos.* ラベルと host_env で突き合わせて herdr-cos.status/1
+ ├─ cos task list --project chief-of-staff --json   → タスクと進み具合
+ ├─ active・waiting のタスクごとに cos task show --json → sessions（running）
+ └─ herdr-app ls                                    → タブ・ペインと状態
+ → セッションの host_env（HERDR_PANE_ID・HC_TERMINAL_ID）でペインに突き合わせる
 
-{&quot;schema&quot;: &quot;herdr-cos.status/1&quot;, &quot;project&quot;: &quot;chief-of-staff&quot;,
- &quot;tasks&quot;: [{&quot;id&quot;: &quot;fix-login&quot;, &quot;status&quot;: &quot;active&quot;, &quot;progress&quot;: {&quot;done&quot;: 2, &quot;total&quot;: 5},
+chief-of-staff/fix-login [active] 2/5 実装中 — タブ fix-login
+  ● s1 lead:claude working  ● s3 review:claude working  ○ s2 impl:codex
+
+{&quot;schema&quot;: &quot;herdr-cos.status/1&quot;, &quot;project&quot;: &quot;chief-of-staff&quot;, &quot;host&quot;: &quot;herdr-app&quot;,
+ &quot;tasks&quot;: [{&quot;id&quot;: &quot;fix-login&quot;, &quot;status&quot;: &quot;active&quot;,
+   &quot;progress&quot;: {&quot;done&quot;: 2, &quot;total&quot;: 5, &quot;note&quot;: &quot;実装中&quot;},
+   &quot;tab&quot;: {&quot;id&quot;: &quot;tb…&quot;, &quot;name&quot;: &quot;fix-login&quot;},
    &quot;sessions&quot;: [{&quot;id&quot;: &quot;s1&quot;, &quot;role&quot;: &quot;lead&quot;, &quot;agent&quot;: &quot;claude&quot;, &quot;running&quot;: true,
-     &quot;live&quot;: {&quot;terminal&quot;: &quot;t7&quot;, &quot;tab&quot;: &quot;tb…&quot;, &quot;status&quot;: &quot;working&quot;}}]}]}</code></pre>
-      <ul class="note uc-notes"><li>Herdr App の外（Orca・素の端末）：<code>cos task list --json</code> だけを読み <code>live</code> は <code>null</code></li><li>依頼と返却の正本は <code>brief.md</code>・<code>report.md</code></li></ul>
+     &quot;live&quot;: {&quot;terminal&quot;: &quot;t7&quot;, &quot;pane&quot;: &quot;p…&quot;, &quot;name&quot;: null, &quot;state&quot;: &quot;working&quot;}}, …]}]}</code></pre>
+      <ul class="note uc-notes"><li>一覧に出るのは <code>planned</code>・<code>active</code>・<code>waiting</code> のタスク（旧形式の <code>legacy</code> は除く）</li><li>Herdr App を読めない：<code>host: null</code>・<code>live: null</code> でコアの記録だけ</li><li>● 稼働中（セッションのロックあり）○ 終了 ペインが残っていれば状態も出る</li><li>依頼と返却の正本は <code>brief.md</code>・<code>report.md</code></li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="状態を確かめる のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>返却を完了条件と照合してから 結論から簡潔に報告</td><td><code>~/COS/AGENTS.md</code></td></tr>
@@ -456,7 +498,7 @@ tasks/fix-login/repos/…     共有（present の worktree が 1 つならそ�
     </div>
     <div class="uc-col">
       <h3>画面</h3>
-      <div class="scr-strip"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="画面は変わらない：オーケストレーターのペインで読むだけ"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">herdr-cos status --project chief-of-staff</text><text class="scr-cmd" x="111.0" y="81.0">--json</text></svg><figcaption><b>前後とも同じ</b> 読み取りだけ</figcaption></figure></div>
+      <div class="scr-strip"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="画面は変わらない：オーケストレーターのペインに一覧が出るだけ"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="105.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab" x="214.0" y="9" width="83.0" height="21" rx="3"/><text class="scr-t" x="222.0" y="23">fix-login</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">herdr-cos status --project chief-of-staff</text><text class="scr-cmd" x="111.0" y="81.0">chief-of-staff/fix-login [active] 2/5</text><text class="scr-cmd" x="111.0" y="92.0">  ● s1 lead:claude working</text><text class="scr-cmd" x="111.0" y="103.0">  ● s3 review:claude working</text><text class="scr-cmd" x="111.0" y="114.0">  ○ s2 impl:codex</text></svg><figcaption><b>前後とも同じ</b> 読み取りだけ</figcaption></figure></div>
       <h3>フォルダ</h3>
       <pre class="code-block"><code>変化なし（読み取りだけ ロックも取らない）</code></pre>
     </div>
@@ -464,19 +506,21 @@ tasks/fix-login/repos/…     共有（present の worktree が 1 つならそ�
 </section>
 
 <section class="section" id="uc-done-clean" aria-labelledby="uc-done-clean-t">
-  <div class="section-heading"><span class="section-number">07</span><h2 id="uc-done-clean-t">完了と片付け</h2><span class="tag tag-plan">予定 Phase 2（done）</span><span class="tag tag-plan">予定 Phase 3（clean）</span></div>
+  <div class="section-heading"><span class="section-number">08</span><h2 id="uc-done-clean-t">完了と片付け</h2><span class="tag tag-p1">実装済み（done）</span><span class="tag tag-plan">予定（clean の連携）</span></div>
   <p class="note"><code>done</code> は記録だけ <code>clean</code> はオーナーの承認後だけ worktree を消す タブはオーナーが閉じる</p>
   <div class="uc-grid">
     <div class="uc-col">
       <h3>プロンプト</h3>
       <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>fix-login は完了として記録して</q></li><li><span class="who">オーナー → オーケストレーター</span><q>fix-login を片付けて</q></li><li><span class="who">オーナー → 確認ダイアログ</span><q>消す worktree・ブランチを確かめて「承認」</q></li></ul>
       <h3>コマンド</h3>
-      <pre class="code-block"><code>【予定 Phase 2】herdr-cos task done fix-login --report report.md --json
- ├─ cos task done fix-login --report report.md --json
- │    → status: done（リード稼働中は conflict 4・--force で記録だけ）
- └─ タブを閉じるかをオーナーに確認（自動で閉じない）
+      <pre class="code-block"><code>herdr-cos task done fix-login --project chief-of-staff --note &quot;修正済み&quot; --json
+ ├─ cos task done fix-login --project chief-of-staff --note … --json
+ │    → status: done（リード稼働中は conflict 4 何も変えない）
+ └─ リードのペインのタブ（なければ名前 fix-login のタブ）を示すだけ
+      → close: {closed: false, step: tab.close {id: tb…}}
+        閉じるかはオーナーに確認する（自動で閉じない）
 
-【予定 Phase 3】herdr-cos task clean fix-login
+【予定】herdr-cos task clean fix-login（いまは端末の cos task clean）
  ├─ cos task clean fix-login --json
  │    → cos.clean-plan/1（executed: false・何も消さない）
  ├─ 確認ダイアログ（worktree・ブランチ・blocked_by）→ オーナーが承認
@@ -505,7 +549,7 @@ repos/chief-of-staff・会話ログ・知識                  残る</code></pre
 </section>
 
 <section class="section" id="uc-double" aria-labelledby="uc-double-t">
-  <div class="section-heading"><span class="section-number">08</span><h2 id="uc-double-t">二重起動防止</h2><span class="tag tag-p1">Phase 1 実装済み</span></div>
+  <div class="section-heading"><span class="section-number">09</span><h2 id="uc-double-t">二重起動防止</h2><span class="tag tag-p1">実装済み</span></div>
   <p class="note">コアのロックが止める（終了コード 3） 連携層は先に稼働を確かめ 既存のタブを選ぶ</p>
   <div class="uc-grid">
     <div class="uc-col">
@@ -520,7 +564,8 @@ repos/chief-of-staff・会話ログ・知識                  残る</code></pre
 ③ cos task start fix-login --role lead（2 つ目）
     └─ task-chief-of-staff--fix-login.lock が取れない
        → 何も記録せず終了コード 3
-④ ワーカー：ロックなし（同じ役割の稼働中は連携層が番号を付けて重ねない）</code></pre>
+④ herdr-cos worker start（同じ役割が稼働中）
+    └─ cos task show の sessions[].running: true → 新しく作らずそのペインを選ぶ</code></pre>
       <ul class="note uc-notes"><li>オーケストレーターとタスクのロックは独立（オーケストレーター稼働中でもタスクは起動できる）</li><li>ロック：<code>~/.cos/state/locks/</code> の <code>flock</code>（<code>COS_MEMORY_HOME</code> があればその下） 異常終了では OS が解放</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="二重起動防止 のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
@@ -539,7 +584,7 @@ repos/chief-of-staff・会話ログ・知識                  残る</code></pre
 </section>
 
 <section class="section" id="uc-memory" aria-labelledby="uc-memory-t">
-  <div class="section-heading"><span class="section-number">09</span><h2 id="uc-memory-t">COS Memory とのつながり</h2><span class="tag tag-p1">既存機能</span></div>
+  <div class="section-heading"><span class="section-number">10</span><h2 id="uc-memory-t">COS Memory とのつながり</h2><span class="tag tag-p1">既存機能</span></div>
   <p class="note">2 つの経路から同じ project scope に入る worktree は作業場所の配下なので追加の登録は不要</p>
   <div class="uc-grid">
     <div class="uc-col">
@@ -621,7 +666,7 @@ repos/chief-of-staff・会話ログ・知識                  残る</code></pre
 </section>
 
 <section class="section" id="rules" aria-labelledby="rules-t">
-  <div class="section-heading"><span class="section-number">10</span><h2 id="rules-t">ルールとモデル定義の置き場所</h2></div>
+  <div class="section-heading"><span class="section-number">11</span><h2 id="rules-t">ルールとモデル定義の置き場所</h2></div>
   <p><strong>ホストに依存する委任の手順とモデルの選び方は Herdr App 側 ホストに依存しない判断の決まりは個別ルール <code>AGENTS.md</code> COS 自身の処理の設定は <code>~/.cos/config.toml</code></strong></p>
   <div class="ve-table-region" tabindex="0" role="region" aria-label="ルールの定義元の一覧" style="margin-top:12px"><table><thead><tr><th scope="col">定義元</th><th scope="col">読む人・場面</th><th scope="col">中身</th></tr></thead><tbody>
     <tr><th scope="row"><code>~/.cos/AGENTS.global.md</code></th><td>全体用オーケストレーターが最初に読む</td><td>個別ルール <code>AGENTS.md</code> を読む・Memory は <code>--scope full</code></td></tr>
@@ -629,13 +674,14 @@ repos/chief-of-staff・会話ログ・知識                  残る</code></pre
     <tr><th scope="row"><code>~/.cos/AGENTS.common.md</code></th><td>プロジェクト用の共通</td><td><code>memory_*</code> MCP・<code>cos --help</code> を参照</td></tr>
     <tr><th scope="row"><code>~/COS/AGENTS.md</code></th><td>すべてのオーケストレーター</td><td>安全境界・進め方と委任・二重起動防止・範囲・プロジェクト作成・返答の原則</td></tr>
     <tr><th scope="row"><code>~/COS/projects/&lt;slug&gt;/AGENTS.md</code></th><td>そのプロジェクトのオーケストレーター</td><td>案件固有の運用・承認・検証</td></tr>
-    <tr><th scope="row"><code>${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml</code><span class="tag tag-tentative">仮</span></th><td><code>herdr-cos worker start</code>・<code>herdr-cos routing --json</code></td><td><code>[models]</code>・<code>[roles]</code>・<code>[fallback]</code></td></tr>
-    <tr><th scope="row"><code>herdr-cos --skill</code>（<code>skill/SKILL.md</code>）<span class="tag tag-tentative">仮</span></th><td>Herdr App で動くオーケストレーターとリード</td><td>委任の手順（起動・返却・待ち合わせ・切り替え）</td></tr>
-    <tr><th scope="row"><code>${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md</code><span class="tag tag-tentative">仮</span></th><td><code>herdr-cos --skill</code> が続けて表示</td><td>利用者が足す委任の決まり（任意）</td></tr>
+    <tr><th scope="row"><code>~/COS/AGENTS.task.md</code>・<code>~/COS/projects/&lt;slug&gt;/AGENTS.task.md</code></th><td>タスクのセッション（リード・ワーカー）が最初の指示で読む</td><td>タスクのセッションにも当てたい決まり（任意 中身は利用者が決める）</td></tr>
+    <tr><th scope="row"><code>${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml</code></th><td><code>herdr-cos worker start</code>・<code>herdr-cos routing --json</code></td><td><code>[models]</code>・<code>[roles]</code>・<code>[fallback]</code></td></tr>
+    <tr><th scope="row"><code>herdr-cos --skill</code>（<code>skill/SKILL.md</code>）</th><td>Herdr App で動くオーケストレーターとリード</td><td>委任の手順（起動・返却・待ち合わせ・切り替え）</td></tr>
+    <tr><th scope="row"><code>${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md</code></th><td><code>herdr-cos --skill</code> が続けて表示</td><td>利用者が足す委任の決まり（任意）</td></tr>
     <tr><th scope="row"><code>~/.cos/config.toml</code></th><td><code>cos start</code>・<code>cos task start</code></td><td>ホストなしで起動するときの既定のエージェント・学習と要約の実行役</td></tr>
     <tr><th scope="row"><code>~/.cos/memory.toml</code></th><td>hook と MCP の scope 解決</td><td><code>[[projects]]</code> の <code>paths</code></td></tr>
   </tbody></table></div>
-  <ul class="note uc-notes"><li><span class="tag tag-tentative">仮</span> の置き場所は Phase 2 で作る予定</li><li><code>~/COS/AGENTS.md</code> の Orca 前提の記述を Herdr 用に書き換える案は Phase 2 でオーナーに提案する予定</li></ul>
+  <ul class="note uc-notes"><li>タスクのセッション（<code>cos task start|resume</code>）は 作業フォルダより上にある作業場所の指示ファイル（<code>~/COS/AGENTS.md</code>・<code>~/COS/projects/&lt;slug&gt;/AGENTS.md</code> など）を読まない claude は <code>claudeMdExcludes</code>・pi は同梱の拡張で外し codex・antigravity は元から読まない</li><li>外さないもの：リポジトリ自身の <code>AGENTS.md</code>（作業フォルダとその下）と利用者全体の設定（<code>~/.claude/CLAUDE.md</code> など）</li><li>タスクのセッションにも当てたい決まりは作業場所の <code>AGENTS.task.md</code> に置く（最初の指示で読ませる）</li><li>オーケストレーター（<code>cos start</code>）は作業場所のルールを読む</li></ul>
 </section>
 
 <footer class="page-footer">仕様を更新したらこのページも同じ変更で更新する 出典：chief-of-staff の <a href="https://github.com/k1kk1/chief-of-staff/blob/main/docs/orchestrator/cos-project-task-design.md">cos-project-task-design.md</a>・<a href="operation.md">docs/operation.md</a>・<a href="../README.md">README.md</a></footer>
