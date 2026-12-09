@@ -14,6 +14,7 @@ herdr-cos task new [<task>] --project <slug> [--title <題名>] [--repo <name>].
 herdr-cos task resume <task> [--project <slug>]  # 止まったリードを cos task resume で再開（稼働中なら選ぶだけ）
 herdr-cos task done <task> [--project <slug>] [--note <文>]   # cos task done。タブは閉じずに示すだけ
 herdr-cos worker start --role <役割> [--task <task>] [--project <slug>] [--agent <a> [--model <m>] [--effort <e>]]
+                       [--prompt-file <file>] [--new] [--retry-of <sN>]
 herdr-cos status [--project <slug>]           # タスクの進み具合とセッションをタブ・ペインと突き合わせて一覧
 herdr-cos routing [--role <役割>]             # routing.toml の役割ごとの候補（agent・model・effort）
 herdr-cos config check                        # routing.toml を検査（問題があれば終了コード 2）
@@ -54,7 +55,11 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 | --- | --- |
 | `worker start` の対象 | `--task`・`--project`、なければ `COS_TASK`・`COS_PROJECT`。親のセッションは `COS_SESSION`（同じタスクのときだけ `--parent` に渡す） |
 | 分割するペイン | 呼び出し元の `HERDR_PANE_ID`（フォーカスに頼らない）。ないときは `herdr_unavailable` で止める |
+| 呼び出し元のペインがタスクのタブにない | タスク名のタブ（またはそのタスクのセッションのペインがあるタブ）でなければ `not_task_tab`（2）で止め、何も開かない（オーケストレーターのタブを分割しない） |
 | 同じ役割のセッションが稼働中 | 新しく作らず、記録の `host_env` のペインがあるタブを `tab.select`・`pane.focus` で選ぶ |
+| `--new` | 同じ役割が稼働中でも、番号付きの役割（`impl-2` から、タスクで使っていない番号）で新しく起動する。候補は `impl` の定義を使う |
+| `--prompt-file <file>` | 最初の指示に足す内容。絶対パスにして `cos task start --prompt-file` へそのまま渡す |
+| `--retry-of <sN>` | `routing.toml` で `sN` の次の候補を選び、`cos task start --retry-of <sN>` へそのまま渡す。`--role` を省くと `sN` の役割 |
 | 起動の前 | `cos task start … --print --json` でコアに確かめ、失敗ならペインを作らずコアの終了コードを返す |
 | 起動 | `pane.split {pane, direction: "right", argv}`。argv は `cos task start <task> --project <slug> --role <役割> --agent <a> [--model] [--effort] [--parent]` を `/bin/zsh -lic` で包んだもの（`tab.new` と同じ包み方。向きは実機では効かない） |
 | ペインの名前 | `pane.rename` で `<役割>:<エージェント>`。同じタブに同名があれば `<役割>-2:<エージェント>`。hc の端末名はコロンを使えないので付けない |

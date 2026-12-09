@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { errorResult, taskResume } from "../lib/herdr-cos.js";
+import { parseCli } from "../lib/cli.js";
 import { status, statusSummary } from "../lib/status.js";
 import { taskDone, workerStart, workerSummary } from "../lib/worker.js";
 import { errorReply, makeFakes, projectReply, taskReply } from "./fakes.mjs";
@@ -100,6 +101,51 @@ describe("worker start", () => {
     assert.equal(err.error.code, "unsupported_agent");
     assert.equal(err.exit, 2);
     assert.equal(fakes.calls.herdr.filter((c) => c[0] === "do").length, 0);
+  });
+});
+
+describe("worker start options", () => {
+  it("--new starts a numbered role beside a running worker of the same role", async () => {
+    const impl = { id: "s2", role: "impl", agent: "codex", running: true, host_env: { HERDR_PANE_ID: "pW" } };
+    const f = setup([lead, impl]);
+    const out = await workerStart(f.deps, { role: "impl", agent: "codex", new: true });
+    assert.equal(out.worker, "started");
+    assert.equal(out.role, "impl-2");
+    assert.equal(out.placement.name, "impl-2:codex");
+    const check = f.calls.cos.find((c) => c[1] === "start");
+    assert.deepEqual(check.slice(5, 9), ["--role", "impl-2", "--agent", "codex"]);
+  });
+
+  it("--retry-of picks the next candidate and passes --retry-of and --prompt-file to the core", async () => {
+    const failed = { id: "s2", role: "impl", agent: "codex", running: false, retry_of: null };
+    const f = setup([lead, failed]);
+    f.deps.cwd = "/work";
+    const out = await workerStart(f.deps, { retryOf: "s2", promptFile: "next.md" });
+    assert.equal(out.role, "impl");
+    assert.equal(out.choice.agent, "claude");
+    assert.equal(out.choice.source, "retry");
+    const check = f.calls.cos.find((c) => c[1] === "start");
+    assert.deepEqual(check.slice(-6), ["--retry-of", "s2", "--prompt-file", "/work/next.md", "--print", "--json"]);
+    const split = JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]);
+    assert.deepEqual(split.argv.slice(-4), ["--retry-of", "s2", "--prompt-file", "/work/next.md"]);
+  });
+
+  it("refuses to split a pane outside the task's tab (the orchestrator's) and opens nothing", async () => {
+    const f = setup();
+    f.state.spaces[0].tabs.unshift({ id: "tbO", name: "orchestrator", terminals: [{ terminal: "tO", pane: "pO" }] });
+    f.deps.env.HERDR_PANE_ID = "pO";
+    let err;
+    await workerStart(f.deps, { role: "impl", agent: "codex" }).catch((e) => (err = errorResult(e)));
+    assert.equal(err.error.code, "not_task_tab");
+    assert.equal(err.exit, 2);
+    assert.equal(f.calls.herdr.filter((c) => c[0] === "do").length, 0);
+    assert.equal(f.calls.cos.some((c) => c[1] === "start"), false);
+  });
+
+  it("the command line accepts --new, --retry-of and --prompt-file", () => {
+    const cli = parseCli(["worker", "start", "--role", "impl", "--task", "t", "--project", "p", "--new", "--retry-of", "s2", "--prompt-file", "a.md", "--json"]);
+    assert.deepEqual([cli.opts.new, cli.opts.retryOf, cli.opts.promptFile], [true, "s2", "a.md"]);
+    assert.equal(parseCli(["worker", "start", "--retry-of", "s2"]).command, "worker start");
   });
 });
 

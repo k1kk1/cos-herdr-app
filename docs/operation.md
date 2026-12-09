@@ -80,7 +80,7 @@
 | `herdr-cos task new <task>` | `cos task new --json` | `task open` と同じ |
 | `herdr-cos task open <task>` | `cos task show --json` | プロジェクトのスペースにタブを作りリードを起動 同名タブ・稼働中のリードがあれば選ぶだけ |
 | `herdr-cos task resume <task>` | `cos task show --json` → `cos task resume --role lead --print --json` | リードが稼働中ならそのタブを選ぶだけ 止まっていればタスクのタブ（あれば中のペインを分割 なければ `tab.new`）で `cos task resume <task> --role lead` |
-| `herdr-cos worker start --role <役割>` | `cos task show --json` → `cos task start --print --json` | 呼び出し元のペイン（`HERDR_PANE_ID`）を `pane.split` で分割し `cos task start --role <役割> --agent <a> --parent $COS_SESSION` を起動 ペイン名は `<役割>:<エージェント>` 同じ役割が稼働中ならそのペインを選ぶだけ |
+| `herdr-cos worker start --role <役割>` | `cos task show --json` → `cos task start --print --json` | 呼び出し元のペイン（`HERDR_PANE_ID`）を `pane.split` で分割し `cos task start --role <役割> --agent <a> --parent $COS_SESSION` を起動 ペイン名は `<役割>:<エージェント>` 同じ役割が稼働中ならそのペインを選ぶだけ（`--new` で `impl-2` などとして並べる） `--prompt-file`・`--retry-of` は `cos task start` へそのまま渡す 呼び出し元がタスクのタブでなければ何も開かない |
 | `herdr-cos status` | `cos task list --json`・`cos task show --json` | `herdr-app ls` を読み セッションの `host_env` のペインと突き合わせる |
 | `herdr-cos task done <task>` | `cos task done --json` | タスクのタブを示すだけ（閉じるかはオーナーに確認する 自動で閉じない） |
 | `herdr-cos routing`・`config check`・`--skill` | `config check` だけ `cos start --global --agent <a> --print --json` | なし（`routing.toml` と委任の手順を読む） |
@@ -128,7 +128,7 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 
 - 検知：`herdr-cos status` のペインの状態（`blocked`・`error`）と `running: false`・`hc read`
 - 判断：オーケストレーターまたはリードが `routing.toml` の候補の順で次のエージェントを選ぶ（`herdr-cos routing --role <役割>` で順を確かめる）
-- 起動：`--agent <次>` を付けた `herdr-cos worker start` か 端末の `cos task start --retry-of <s番号>`（コアが `retry_of` を記録し `show` が `retry_chain` を返す）
+- 起動：`herdr-cos worker start --retry-of <s番号> --prompt-file <残りの指示>`（`routing.toml` で次の候補を選び コアが `retry_of` を記録し `show` が `retry_chain` を返す）
 - 連鎖の上限は `routing.toml` の `[fallback] max_chain`（例 3） 自動の切り替えはしない
 
 ## ルールとモデル定義の置き場所
