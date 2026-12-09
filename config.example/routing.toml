@@ -1,0 +1,65 @@
+# herdr-cos の routing.toml 原本例
+# 写し先: ${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml
+# 確かめ方: herdr-cos config check / herdr-cos routing
+#
+# 読めるのは表（[a.b]）・文字列（"…"）・文字列の配列・整数だけ。
+# agent は cos が起動できるもの（claude・codex・pi・antigravity）。
+# model・effort を省くと各 CLI の既定を使う（オーナーが決めたとき以外は省く）。
+
+schema = 1
+
+# 呼称 → エージェントとモデル
+[models.claude]
+agent = "claude"
+
+[models.codex]
+agent = "codex"
+
+[models.pi]
+agent = "pi"
+
+[models.gemini-4-neon]
+agent = "antigravity"
+model = "gemini-4-neon"
+
+[models.orchestrator-neon]
+agent = "antigravity"
+model = "gemini-pro-orchestrator-neon"
+
+[models.orchestrator-carbon]
+agent = "antigravity"
+model = "gemini-pro-orchestrator"
+
+[models.orchestrator-argon]
+agent = "antigravity"
+model = "gemini-pro-orchestrator-argon"
+
+# 役割 → 候補（先頭から使い、上限などで止まったら --retry-of で次へ）
+[roles.orchestrator]
+candidates = ["claude", "codex", "orchestrator-neon"]
+
+[roles.lead]
+candidates = ["claude", "codex", "gemini-4-neon"]
+
+# 実装・バグ修正・単体テスト・CLI/DB の検証
+[roles.impl]
+candidates = ["codex", "claude", "gemini-4-neon"]
+
+# クロスレビュー：実装（impl）のセッションと別のエージェントを選ぶ
+[roles.review]
+candidates = ["claude", "codex", "gemini-4-neon"]
+differ_from = "impl"
+
+# 設計・仕様書・文書・複数モジュールにまたがる調査
+[roles.design]
+candidates = ["claude", "gemini-4-neon", "codex"]
+
+[roles.research]
+candidates = ["claude", "gemini-4-neon", "codex"]
+
+# ブラウザでの目視確認・UI の検証
+[roles.ui]
+candidates = ["gemini-4-neon", "claude", "codex"]
+
+[fallback]
+max_chain = 3   # 同じ再試行の連鎖（元のセッションを含む）の上限

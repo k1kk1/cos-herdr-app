@@ -11,6 +11,14 @@ herdr-cos project open <slug>                 # スペース <slug> とタブ or
 herdr-cos project new <slug> [--root <path> | --clone <url>] [--name <名前>] [--memory]
 herdr-cos task open <task> [--project <slug>] # タブ <task> で cos task start <task> --role lead
 herdr-cos task new [<task>] --project <slug> [--title <題名>] [--repo <name>]... [--base <ref>] [--brief <file>]
+herdr-cos task resume <task> [--project <slug>]  # 止まったリードを cos task resume で再開（稼働中なら選ぶだけ）
+herdr-cos task done <task> [--project <slug>] [--note <文>]   # cos task done。タブは閉じずに示すだけ
+herdr-cos worker start --role <役割> [--task <task>] [--project <slug>] [--agent <a> [--model <m>] [--effort <e>]]
+                       [--prompt-file <file>] [--new] [--retry-of <sN>]
+herdr-cos status [--project <slug>]           # タスクの進み具合とセッションをタブ・ペインと突き合わせて一覧
+herdr-cos routing [--role <役割>]             # routing.toml の役割ごとの候補（agent・model・effort）
+herdr-cos config check                        # routing.toml を検査（問題があれば終了コード 2）
+herdr-cos --skill                             # 委任の手順 skill/SKILL.md と利用者の delegation.md
 ```
 
 `--json` を付けると結果を 1 つの JSON で出します。オーケストレーターやリードは端末からこの CLI を使い、オーナーはコマンドパレットの「COS: プロジェクト・タスクを開く／作る…」から開くダイアログで 4 つの操作を選びます。
@@ -26,14 +34,55 @@ herdr-cos task new [<task>] --project <slug> [--title <題名>] [--repo <name>].
 | オーケストレーター稼働中 | 作らずに、コアのロックの pid を持つ端末（`hc get` の pid とその親プロセスで照合）があるタブを選ぶ。タブ名では判断しないので、停止した `orchestrator` と稼働中の `orchestrator-2` が並んでいても後者を選ぶ。見つからなければスペースだけ選び、タブは選ばない |
 | オーケストレーター停止中 | タブ `orchestrator` を開く。停止した同名タブがあれば残して `orchestrator-2` から番号を付ける |
 | リード稼働中 | コアの `lead.pid` を持つ端末のタブを（名前を変えたタブでも）選ぶ。見つからなければスペースだけ選び、同名のタブは選ばず新しくも作らない |
-| リード停止中でタスク名のタブがある | そのタブを選ぶだけ |
-
-pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上限にします。
-| タブがない | `tab.new {space, name: <task>, folder, argv: cos task start … --role lead}` |
+| リード停止中でタスク名のタブがある（`task open`） | そのタブを選ぶだけ |
+| タブがない（`task open`） | `tab.new {space, name: <task>, folder, argv: cos task start … --role lead}` |
+| `task resume` でリード稼働中 | `task open` と同じく、そのタブを選ぶだけ（コアは呼ばない） |
+| `task resume` でリード停止中 | 先に `cos task resume <task> --role lead --print --json` でコアに確かめる。タスク名のタブがあればそれを選び、中のペインを `pane.split` で分割して `cos task resume <task> --project <slug> --role lead` を起動する。タブがなければ `tab.new` で同じ argv を起動する |
 | タスク ID がすでにある | コアが終了コード 4 を返し、何も開かない（番号は付けない） |
 | コアが失敗 | Herdr App には何もしない。コアの終了コードを返す |
 
-全体用タスク（`--global`）は Phase 1 では扱いません。
+pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上限にします。全体用タスク（`--global`）は扱いません。
+
+`task resume` で会話を続けるかはコアが決めます。同じ役割の直前のセッションが同じエージェントで会話 ID を持っていればその会話を続け（claude `--resume`・pi `--session-id`・codex `codex resume`）、なければ進み具合のメモと `report.md` を最初の指示に入れて新しく起動します。結果の `resume{from, conversation, agent}` にどちらになったかが出ます。
+
+タスクのセッション（リード・ワーカー）は、作業フォルダより上にある作業場所の `AGENTS.md` などを読まずに起動します。外すのはコアの `cos task start|resume` で、連携層は何もしません（claude は `claudeMdExcludes`、pi は同梱の拡張、codex・antigravity は元から読まない）。タスクのセッションにも当てたい決まりは作業場所の `AGENTS.task.md` に置きます。
+
+まだ作っていないもの：`--focus`（画面を切り替えずに開く）、止まったタブのシェルへ `hc send` で入れ直す動き、`herdr-cos setup`、`task clean` の連携。
+
+## ワーカーのペインと状態の一覧
+
+| 場面 | 動き |
+| --- | --- |
+| `worker start` の対象 | `--task`・`--project`、なければ `COS_TASK`・`COS_PROJECT`。親のセッションは `COS_SESSION`（同じタスクのときだけ `--parent` に渡す） |
+| 分割するペイン | 呼び出し元の `HERDR_PANE_ID`（フォーカスに頼らない）。ないときは `herdr_unavailable` で止める |
+| 呼び出し元のペインがタスクのタブにない | タスク名のタブ（またはそのタスクのセッションのペインがあるタブ）でなければ `not_task_tab`（2）で止め、何も開かない（オーケストレーターのタブを分割しない） |
+| 同じ役割のセッションが稼働中 | 新しく作らず、記録の `host_env` のペインがあるタブを `tab.select`・`pane.focus` で選ぶ |
+| `--new` | 同じ役割が稼働中でも、番号付きの役割（`impl-2` から、タスクで使っていない番号）で新しく起動する。候補は `impl` の定義を使う |
+| `--prompt-file <file>` | 最初の指示に足す内容。絶対パスにして `cos task start --prompt-file` へそのまま渡す |
+| `--retry-of <sN>` | `routing.toml` で `sN` の次の候補を選び、`cos task start --retry-of <sN>` へそのまま渡す。`--role` を省くと `sN` の役割 |
+| 起動の前 | `cos task start … --print --json` でコアに確かめ、失敗ならペインを作らずコアの終了コードを返す |
+| 起動 | `pane.split {pane, direction: "right", argv}`。argv は `cos task start <task> --project <slug> --role <役割> --agent <a> [--model] [--effort] [--parent]` を `/bin/zsh -lic` で包んだもの（`tab.new` と同じ包み方。向きは実機では効かない） |
+| ペインの名前 | `pane.rename` で `<役割>:<エージェント>`。同じタブに同名があれば `<役割>-2:<エージェント>`。hc の端末名はコロンを使えないので付けない |
+| セッション ID | 最大 5 秒 `cos task show` を読み、新しいセッションを結果の `session` に入れる（間に合わなければ `null`） |
+| `status` | `cos task list` の planned・active・waiting のタスク（legacy を除く）と、active・waiting の `cos task show` のセッションを、`host_env` の `HERDR_PANE_ID`（なければ `HC_TERMINAL_ID`）で `herdr-app ls` のペインと突き合わせる。Herdr App を読めなければ `host: null` でコアの記録だけ |
+| `task done` | `cos task done` を呼び、リードのペインのタブ（なければタスク名のタブ）を示す。タブは閉じず、閉じるかはオーナーに確認する（結果の `close.step` が `tab.close`） |
+
+## ワーカーのエージェントの決め方（routing.toml）
+
+利用者の定義は `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml` に置きます。原本例は [config.example/routing.toml](config.example/routing.toml) で、写してから値を自分の端末に合わせます。読めるのは表・文字列・文字列の配列・整数だけです（外部パッケージを使わない限った読み込み）。
+
+| 場面 | 動き |
+| --- | --- |
+| `--agent` を付けた | それを使う（`routing.toml` は読まない） |
+| `--agent` なし | `[roles.<役割>]` の `candidates` を先頭から使う。`impl-2` のような番号付きの役割は `impl` の定義を使う |
+| `differ_from` がある | そのタスクで `differ_from` の役割（番号付きを含む）のセッションが使ったエージェントの候補を飛ばす |
+| `--retry-of <sN>` | 止まったセッション `sN` のエージェントより後ろの候補から、同じ再試行の連鎖（`retry_of` をたどる）で使っていないエージェントを選ぶ。役割を省くと `sN` の役割 |
+| 連鎖が `[fallback] max_chain` に達した | `retry_limit`（4）で止まる |
+| 候補が残っていない | `no_candidate`（4）で止まる |
+| `routing.toml` がない | `--agent` を求めて `no_routing`（2）。`herdr-cos routing` は `source: null` の空の結果を返す |
+| 知らない役割・ない呼称の参照など誤りがある | `unknown_role`・`config`（2）。全部の問題は `herdr-cos config check` で見る |
+
+`config check` は、エージェントを `cos` が起動できるかを `cos start --global --agent <a> --print --json` でコアに 1 つずつ問い合わせます。コアに聞けないとき（`cos` がない・`config.toml` がないなど）は `claude`・`codex`・`pi`・`antigravity` の固定の一覧で判断し、結果の `agents[].checked_by` に `fixed_list` と出します。
 
 ## セットアップ
 
