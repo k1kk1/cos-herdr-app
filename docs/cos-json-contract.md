@@ -6,6 +6,7 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 
 | herdr-cos | 呼ぶコア | 期待する schema |
 | --- | --- | --- |
+| `setup` | `cos project list --json` → `cos start`・`task start`・`task resume`・`task done`・`task clean` の `--help`（使う引数があるか） → `cos start --global --print --json` → `cos hook status <agent>`（`installed=yes`・`mcp=yes`） 未登録・`--memory`・`AGENTS.md` がないときだけ `cos project new <slug> [--root] [--memory] --json` | `cos.project-list/1`・`cos.launch-plan/1`・`cos.project/1` |
 | `project new <slug>` | `cos project new <slug> [--name] [--root \| --clone] [--memory] --json` | `cos.project/1` |
 | `project open <slug>` | `cos project show <slug> --json` | `cos.project/1` |
 | `task new [<task>]` | `cos task new <task> [--project] [--title] [--repo]… [--base] [--branch] [--no-worktree] [--brief] --json` → `cos project show <slug> --json` | `cos.task/1` → `cos.project/1` |
@@ -41,6 +42,8 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 - 閉じるコマンドは `sessions[]` の `running` だけで止まったかを判断します。
 - リードが稼働中かは `task.lead.running`（`orchestrator` と同じ形。コアの `cos task show` が返す）を優先し、なければ `sessions[]` の `role: "lead"` かつ `running: true` を見ます。稼働中のタブはオーケストレーターと同じく `task.lead.pid` で突き合わせます。
 
+- `setup` は `cos.project-list/1` の `projects[]` から `slug`・`workspace`・`memory_id` を読みます。`--help` と `cos hook status` だけは JSON でなく文字列を見ます。
+
 ## herdr-cos の出力
 
 `--json` のとき stdout に 1 つの JSON を出します。
@@ -59,4 +62,5 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 | `herdr-cos.tab-closed/1` | `recorded` `reason`（記録しなかった理由：`closed_by_command`・`no_task`・`lead_running`・`not_closed_by_hand`） `task{id,project}` |
 | `herdr-cos.routing/1` | `source`（routing.toml の絶対パス ないとき `null`） `roles{<役割>:{candidates[{alias,agent,model,effort}],differ_from}}` `fallback{max_chain}` |
 | `herdr-cos.config-check/1` | `ok` `source` `problems[{where,message}]` `agents[{agent,known,checked_by}]`（`checked_by`：`core`・`fixed_list`） 問題があれば `exit: 2` routing.toml がないときは `source: null`・`expected`・`hint` |
+| `herdr-cos.setup/1` | `ok` `check_only` `repo` `steps[{name,state,detail,hint}]`（`name`：`cos`・`project`・`agent_config`・`herdr_app`・`mod_link`・`cli_link`・`herdr_app_check`・`routing`・`layout`・`rules`・`hooks` `state`：`ok`・`fixed`・`missing`・`conflict`・`failed`・`skipped`） `exit`（`conflict` 4・`failed` 1・`missing` 2） |
 | `herdr-cos.error/1` | `error{code,message,hint}` `exit` `core`（コアのエラーをそのまま） `sessions[]`（`working`・`still_running`・`not_in_window` のとき） `steps[]`（失敗までに実行したもの） |

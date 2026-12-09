@@ -7,6 +7,7 @@ COS（chief-of-staff の `cos`）と Herdr App をつなぐリポジトリです
 ## 使い方
 
 ```sh
+herdr-cos setup [--check] [--memory]          # この Mac で使えるようにする（何度実行してもよい）
 herdr-cos project open <slug>                 # スペース <slug> とタブ orchestrator（cos start --project <slug>）
 herdr-cos project new <slug> [--root <path> | --clone <url>] [--name <名前>] [--memory]
 herdr-cos task open <task> [--project <slug>] # タブ <task> で cos task start <task> --role lead
@@ -73,7 +74,7 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 
 ### 手で閉じたタブ
 
-Mod の見張りを置くと、タスクのタブを手で閉じたときに完了と記録します（`cos task done --closed-by tab`）。確認は出さず、作業中でも記録し、通知だけを出します。`status` には「手で閉じて完了」と出て、`task resume` かダイアログの「タスクを再開する」で同じ会話に戻れます。
+Mod の見張り（`herdr-cos setup` がレイアウトに置く）は、タスクのタブが手で閉じられたら完了と記録します（`cos task done --closed-by tab`）。確認は出さず、作業中でも記録し、通知だけを出します。`status` には「手で閉じて完了」と出て、`task resume` かダイアログの「タスクを再開する」で同じ会話に戻れます。
 
 | 起きたこと | 記録 |
 | --- | --- |
@@ -121,54 +122,34 @@ Mod の見張りを置くと、タスクのタブを手で閉じたときに完�
 
 ## セットアップ
 
-このリポジトリは `git clone` で手で取らず、`cos project new` で COS のプロジェクトとして clone と登録を同時に行います。手で clone すると COS Memory に登録されないまま Mod のリンク先になります。
+先に chief-of-staff の `cos`（`~/.cos/config.toml`・`~/.cos/memory.toml` を含む）、Herdr App、Node を入れ、Herdr App を開いておきます。そのあとは、どの Mac でも次の 2 つです。
 
-1. 前提を確かめる。chief-of-staff の `cos` が入っていて、`cos --help` のコマンド一覧に `project` と `task` が出ること（出なければ chief-of-staff を更新する）。
+```sh
+cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --memory
+~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos setup
+```
 
-   ```sh
-   cos --help
-   ```
+1 つ目が clone と COS への登録、2 つ目が残りの準備です。`setup` は足りないものだけを作り、最後に残ったことを `→` の手順で示します。何度実行しても構いません。更新（`git pull`）のあとにも実行すると、ルールの節が最新になります。
 
-2. clone と登録を `cos project new` で行う。作業場所 `~/COS/projects/cos-herdr-app/` を作り、`repos/cos-herdr-app` へ clone してルートにし、`--memory` で `~/.cos/memory.toml` に `[[projects]]` を追記します。
+| 確かめること | 足りないとき | 変えないもの |
+| --- | --- | --- |
+| `cos` の版（この版が使う引数があるか） | 示すだけ。ここで止まり、以降は何も書かない | — |
+| このリポジトリが COS のプロジェクトの `repos/` にあり、登録済みか | `repos/` にあって未登録なら `cos project new <slug> --root …`（`--memory` を付けたときだけ COS Memory にも登録）。ほかの場所にあれば示すだけで、以降は何も書かない | clone の場所 |
+| 既定のエージェント（`cos start --global --print`） | 示すだけ | `~/.cos/config.toml` |
+| Mod のリンク `~/.config/herdr-app/mods/herdr-cos` と CLI のリンク `~/.local/bin/herdr-cos` | 作る | 別の場所を指すリンクと、リンクでないもの（付け替えのコマンドを示す） |
+| Mod の検査（`herdr-app check`） | 失敗の内容を示す | — |
+| `~/.config/herdr-app/cos/routing.toml` | [config.example/routing.toml](config.example/routing.toml) を写す。候補にあるエージェントの CLI がこの Mac になければ知らせる | 既にあるファイル |
+| 手で閉じたタブの見張り（表示中のレイアウト） | いちばん外側の `floating` に、何も描かないブロックを 1 つ足す。同梱のレイアウト（`main` など）は起動のたびに戻るので、写し `<名前>-cos` を作って切り替え、そこに足す | 形が想定と違うレイアウト（足す内容を示す） |
+| `~/COS/AGENTS.md` の「Herdr App での委任」の節 | 目印 `<!-- herdr-cos:start -->`〜`<!-- herdr-cos:end -->` の間だけを書く。ファイルがなければ `cos` に雛形を作らせてから足す | 目印の外の文章。目印が 1 組でなければ何も書かない |
+| 記憶の入口（`cos hook status`。CLI が入っている claude・codex・pi） | `cos hook install <agent>` を示すだけ | 個人設定 |
 
-   ```sh
-   cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --memory
-   ```
+- `herdr-cos setup --check` は何も変えずに結果だけを出します。
+- 書き換える前のレイアウトと `AGENTS.md` は `~/.config/herdr-app/cos/backups/` に控えます。
+- 終了コード：0 そろっている・2 足りないものがある・4 別の場所を指すリンクなど人が決めるもの・1 実行時の失敗。
+- `HERDR_APP_HOME`・`COS_WORKSPACE` を設定していれば、その場所を使います。
+- レイアウトを別のものに切り替えて使うときは、切り替えてから `setup` をもう一度実行します。写しのレイアウトには Herdr App の更新が入らないので、元に戻すなら `herdr-app do layout.switch '{"name":"main"}'` を実行します（見張りは止まり、手で閉じたタブは中断になります）。
 
-   すでに手で clone してある場合は、`~/COS/projects/cos-herdr-app/repos/cos-herdr-app` に置いたうえで `cos project new cos-herdr-app --root ~/COS/projects/cos-herdr-app/repos/cos-herdr-app --memory` で登録します。
-
-3. Mod と CLI をリンクする。リンク先は手順 2 で clone したパスです。Mod は `mods/herdr-cos/bin/herdr-cos` を node で実行するので、Mod の名前は `herdr-cos` にしてください。
-
-   ```sh
-   ln -s ~/COS/projects/cos-herdr-app/repos/cos-herdr-app ~/.config/herdr-app/mods/herdr-cos
-   ln -s ~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos ~/.local/bin/herdr-cos   # 端末から使う場合
-   ```
-
-4. Mod を検査する。
-
-   ```sh
-   herdr-app check ~/.config/herdr-app/mods/herdr-cos
-   ```
-
-5. 手で閉じたタブを完了と記録したければ、見張りをレイアウトに置く（任意）。使っている個人用レイアウト `~/.config/herdr-app/layouts/<名前>.json` のいちばん外側の要素に、次の 1 項目を足します（`floating` がすでにあれば配列に加える）。何も描かない浮きブロックなので、ほかの要素の大きさや並びは変わりません。同梱のレイアウト（`main` など）は起動のたびに戻るので、`herdr-app do layout.clone '{"name":"main","as":"my-main"}'` で写してから足します。レイアウトを切り替えて使うなら、それぞれに足します。外すときはこの項目を消します。
-
-   ```json
-   "floating": [
-     { "id": "cos-watch", "content": { "mod": "herdr-cos", "props": { "role": "watch" } }, "edge": "bottom", "align": "end" }
-   ]
-   ```
-
-6. `cos status` を実行し、一覧に `cos-herdr-app` が出て、末尾の「足りないもの」が「なし」であることを確かめる。
-
-   ```sh
-   cos status
-   ```
-
-7. 使うエージェントごとに通常セッションの入口フックと cos-memory MCP の状態を確かめる（`<agent>` は `claude`・`codex`・`pi`）。未設定なら `cos hook install <agent>` で入れます。
-
-   ```sh
-   cos hook status <agent>
-   ```
+委任の節を `~/COS/AGENTS.md` に置くのは、全体用とプロジェクト用のどちらのオーケストレーターも `cos start` の最初の指示で読むためです。リードとワーカーには読み込まれません。
 
 ## 開発
 

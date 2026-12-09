@@ -23,15 +23,15 @@
 
 ## セットアップ
 
-**cos-herdr-app は `git clone` で手で取らず `cos project new` で clone と COS への登録を同時に行う** 手順の詳細は [README のセットアップ](../README.md#セットアップ)
+**clone と COS への登録は `cos project new` 残りは `herdr-cos setup` を 1 回** 確かめる項目と変えないものは [README のセットアップ](../README.md#セットアップ)
 
-1. 前提：chief-of-staff の `cos` が入っていて `cos --help` に `project` と `task` が出る
-2. clone と登録：`cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --memory`（作業場所 `~/COS/projects/cos-herdr-app/`・`repos/cos-herdr-app` への clone・`memory.toml` の `[[projects]]` 追記） 手で clone 済みなら `repos/cos-herdr-app` に置いて `cos project new cos-herdr-app --root ~/COS/projects/cos-herdr-app/repos/cos-herdr-app --memory`
-3. Mod と CLI のリンク：`ln -s ~/COS/projects/cos-herdr-app/repos/cos-herdr-app ~/.config/herdr-app/mods/herdr-cos` と `ln -s ~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos ~/.local/bin/herdr-cos`（Mod 名は `herdr-cos`）
-4. Mod の検査：`herdr-app check ~/.config/herdr-app/mods/herdr-cos`
-5. 手で閉じたタブの見張り（任意）：個人用レイアウトのいちばん外側に 何も描かない浮きブロックを 1 つ足す（書き方は README のセットアップ 5）
-6. 登録の確認：`cos status` の一覧に `cos-herdr-app` が出て「足りないもの」が「なし」
-7. 入口フックの確認：使うエージェントごとに `cos hook status <agent>`（`claude`・`codex`・`pi` 未設定なら `cos hook install <agent>`）
+1. 前提：chief-of-staff の `cos`・Herdr App・Node が入っていて Herdr App を開いている
+2. `cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --memory`
+3. `~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos setup`
+4. `→` で示された手順（`cos hook install <agent>` など）を行い もう一度 `herdr-cos setup`
+
+- そろうもの：Mod と CLI のリンク・`routing.toml`・手で閉じたタブの見張り・`~/COS/AGENTS.md` の「Herdr App での委任」の節
+- `herdr-cos setup --check`：何も変えずに確かめる
 
 ## 画面との対応
 
@@ -73,6 +73,7 @@
 
 | コマンド | 呼ぶコア | Herdr App での操作 |
 | --- | --- | --- |
+| `herdr-cos setup` | `cos project list --json`・各コマンドの `--help`・`cos start --global --print --json`・`cos hook status` 未登録か `AGENTS.md` がないときだけ `cos project new --json` | `herdr-app check`・`status` 同梱のレイアウトのときだけ `layout.clone` |
 | `herdr-cos project new <slug>` | `cos project new --json` | `project open` と同じ |
 | `herdr-cos project open <slug>` | `cos project show --json` | スペースを `folder` で探し なければ作る 稼働中のオーケストレーターがいなければタブで `cos start --project <slug>` |
 | `herdr-cos task new <task>` | `cos task new --json` | `task open` と同じ |
@@ -164,6 +165,7 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 | `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md` | 利用者が足す委任の決まり（任意 どの役割の手順にも続けて入る） |
 | cos-herdr-app の `config.example/routing.toml` | 原本例 |
 | cos-herdr-app の `skill/orchestrator.md`・`lead.md`・`worker.md` | 役割ごとの手順（`herdr-cos` が起動時に最初の指示へ入れる `herdr-cos --skill --role <役割>` で表示） |
+| `~/COS/AGENTS.md` の「Herdr App での委任」の節 | Herdr App で動くオーケストレーターは `herdr-cos --skill --role orchestrator` に従う旨 `herdr-cos setup` が目印の間だけを書く |
 | 個別ルール `AGENTS.md` | 確認の粒度・依頼の整理の型・安全境界・範囲・返答の書き方 |
 | `~/.cos/config.toml` | 学習・要約の実行役（`[functions.*]`）・ホストなしで起動するときの既定のエージェント（`[default]`・`[projects.<slug>]`・`[agents.<agent>]`） |
 
