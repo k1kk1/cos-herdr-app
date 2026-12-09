@@ -10,9 +10,12 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 | `project open <slug>` | `cos project show <slug> --json` | `cos.project/1` |
 | `task new [<task>]` | `cos task new <task> [--project] [--title] [--repo]… [--base] [--branch] [--no-worktree] [--brief] --json` → `cos project show <slug> --json` | `cos.task/1` → `cos.project/1` |
 | `task open <task>` | `cos task show <task> [--project] --json` → `cos project show <slug> --json` | `cos.task/1` → `cos.project/1` |
+| `task done <task>` | `cos task done <task> [--project] [--note] --json` | `cos.task/1` |
+| `worker start --role <役割>` | `cos task show <task> --project --json` → `cos task start <task> --project --role --agent [--model] [--effort] [--parent] --print --json` → 起動後に `cos task show` | `cos.task/1` → `cos.launch-plan/1` → `cos.task/1` |
+| `status` | `cos task list [--project] --json` → active・waiting の各タスクの `cos task show <task> --project --json` | `cos.task-list/1` → `cos.task/1` |
 | `config check` | エージェントごとに `cos start --global --agent <a> --print --json` | `cos.launch-plan/1`（起動できる）か `cos.error/1` の `unsupported_agent`（起動できない） |
 
-タブの中で起動するのは `cos start --project <slug>`（オーケストレーター）と `cos task start <task> --project <slug> --role lead`（リード）です。
+タブの中で起動するのは `cos start --project <slug>`（オーケストレーター）と `cos task start <task> --project <slug> --role lead`（リード）です。ワーカーは呼び出し元のペインを分割した中で `cos task start <task> --project <slug> --role <役割> --agent <a> [--parent <COS_SESSION>]` を起動します。
 
 ## 読み方
 
@@ -22,6 +25,9 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 - タスクは `reply.task`（なければ `reply` 自身）から `id`・`scope`・`project`・`status`・`title` を読みます。
 - `config check` は `cos.launch-plan/1` の中身を読みません。成功なら起動できる、`error.code: "unsupported_agent"` なら起動できないとし、それ以外の失敗（`cos` がない・設定がないなど）は固定の 4 種の一覧で判断します。
 - ワーカーの候補選び（`worker start --role`）はタスクの `sessions[]` から `id`・`role`・`agent`・`model`・`retry_of` を読みます。`differ_from` は同じ役割（`impl-2` のような番号付きを含む）のセッションの `agent`、`--retry-of` は `retry_of` をたどった連鎖の長さと使ったエージェントに使います。`retry_of` はコアが `cos task start --retry-of` の値をセッションに記録する項目で、ないときは連鎖を 1 とみなします。
+- `worker start` と `status` はタスクの `sessions[]` から `id`・`role`・`agent`・`model`・`parent`・`running`（`show` のときだけコアが計算する）・`ended_at`・`host_env.HERDR_PANE_ID`・`host_env.HC_TERMINAL_ID` を読みます。同じ役割で `running: true` のセッションがあれば新しく起動しません。ペインとの突き合わせは `host_env` だけで行います。
+- `worker start` は `cos.launch-plan/1` の中身を読みません。成功なら起動してよいとし、失敗ならペインを作りません。
+- `status` は `cos.task-list/1` の `tasks[]` から `id`・`project`・`title`・`status`・`progress{done,total,note}`・`lead_running`・`legacy` を読みます。
 - リードが稼働中かは `task.lead.running`（`orchestrator` と同じ形。コアの `cos task show` が返す）を優先し、なければ `sessions[]` の `role: "lead"` かつ `running: true` を見ます。稼働中のタブはオーケストレーターと同じく `task.lead.pid` で突き合わせます。
 
 ## herdr-cos の出力
@@ -32,6 +38,9 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 | --- | --- |
 | `herdr-cos.project/1` | `action` `project{slug,workspace}` `core{schema,created}` `space{id,name,folder,created}` `tab{id,name,created}` `orchestrator`（`started`・`running`・`running_elsewhere`・`running_unlocated`） `steps[]`（実行した `herdr-app do`） |
 | `herdr-cos.task/1` | `action` `task{id,project,status,title}` `project` `core` `space` `tab` `lead`（`started`・`running`・`stopped`・`running_elsewhere`・`running_unlocated`） `steps[]` |
+| `herdr-cos.worker/1` | `action` `task{id,project}` `role` `worker`（`started`・`running`） `choice{agent,model,effort,source,candidates,skipped}`（`source`：`flag`・`routing`・`retry`・`running`） `placement{method,tab,pane,terminal,name}`（`method`：`pane.split`・`existing` 稼働中のペインが見つからなければ `null`） `session` `steps[]` |
+| `herdr-cos.status/1` | `project` `tasks[{id,project,title,status,progress,lead_running,tab{id,name},sessions[{id,role,agent,parent,running,ended_at,live{terminal,pane,name,state}}]}]` `host`（`herdr-app`・読めなければ `null`） |
+| `herdr-cos.task-done/1` | `task{id,project,status}` `tab{id,name,space}` `close{closed:false,ask,step{command:"tab.close",args}}`（タブが見つからなければ `tab`・`close` は `null`） |
 | `herdr-cos.routing/1` | `source`（routing.toml の絶対パス ないとき `null`） `roles{<役割>:{candidates[{alias,agent,model,effort}],differ_from}}` `fallback{max_chain}` |
 | `herdr-cos.config-check/1` | `ok` `source` `problems[{where,message}]` `agents[{agent,known,checked_by}]`（`checked_by`：`core`・`fixed_list`） 問題があれば `exit: 2` routing.toml がないときは `source: null`・`expected`・`hint` |
 | `herdr-cos.error/1` | `error{code,message,hint}` `exit` `core`（コアのエラーをそのまま） `steps[]`（失敗までに実行したもの） |

@@ -2,7 +2,7 @@
 
 > **位置づけ**：Herdr App（`herdr-app`・`hc`）で `cos` を使うときの構成と手順（2026-12-09 オーナー承認の設計に基づく）
 > 確認の範囲：`herdr-app` 0.1.20・herdr-core（`hc`）0.1.23 のヘルプ・同梱の手引き・型定義と読み取り専用コマンドだけ スペース・タブ・端末・worktree を作る実機確認は未実施
-> 実装の状態：コアは Phase 1 分（`cos project new|list|show`・`cos task new|list|show`・`cos task start --role lead`）を実装済み 連携層 `herdr-cos`（このリポジトリ cos-herdr-app）は Phase 1 分（`project new|open`・`task new|open`・コマンドパレット 1 項目とダイアログ）を実装済み コアと連携層の Phase 2・3 分（`herdr-cos` の `worker start`・`status` など）は段階的に実装する
+> 実装の状態：コアは Phase 1 分（`cos project new|list|show`・`cos task new|list|show`・`cos task start --role lead`）を実装済み 連携層 `herdr-cos`（このリポジトリ cos-herdr-app）は Phase 1 分（`project new|open`・`task new|open`・コマンドパレット 1 項目とダイアログ）を実装済み 連携層の Phase 2 分は `routing`・`config check`・`--skill`・`worker start`・`status`・`task done` を実装済み（`task resume`・`task clean`・`setup` などは段階的に実装する）
 
 **Herdr App の画面操作は cos-herdr-app の連携層 `herdr-cos` が行い プロジェクト・タスク・起動・記録は chief-of-staff の `cos`（コア）が行う**
 
@@ -79,11 +79,11 @@
 | `herdr-cos project open <slug>` | `cos project show --json` | スペースを `folder` で探し なければ作る 稼働中のオーケストレーターがいなければタブで `cos start --project <slug>` |
 | `herdr-cos task new <task>` | `cos task new --json` | `task open` と同じ |
 | `herdr-cos task open <task>` | `cos task show --json` | プロジェクトのスペースにタブを作りリードを起動 同名タブ・稼働中のリードがあれば選ぶだけ |
-| `herdr-cos worker start` | `cos task start --print --json` | 呼び出し元のタブにペインを作り `cos task start --role <役割>` を起動 |
+| `herdr-cos worker start` | `cos task start --print --json` | 呼び出し元のペイン（`HERDR_PANE_ID`）を `pane.split` で分割し `cos task start --role <役割> --parent $COS_SESSION` を起動 ペイン名は `<役割>:<エージェント>` 同じ役割が稼働中ならそのペインを選ぶだけ |
 | `herdr-cos task resume <task>` | `cos task show --json` | タブで `cos task resume` |
 | `herdr-cos task done <task>` | `cos task done --json` | タブを閉じるかをオーナーに確認（自動で閉じない） |
 | `herdr-cos task clean <task>` | `cos task clean --json` → 承認後 `--yes` | 確認ダイアログを出す |
-| `herdr-cos status` | `cos task list --json` | `hc ls --json`・`herdr-app ls` を読み 記録とライブ状態を突き合わせる |
+| `herdr-cos status` | `cos task list --json`・`cos task show --json` | `herdr-app ls` を読み セッションの `host_env` のペインと突き合わせる |
 
 - コアが失敗したら連携層は何も開かない
 - 連携層はコアの判断（ロック・競合・削除可否）を上書きしない
@@ -110,7 +110,7 @@
 | セッションの起動・終了・終了コード | コア `task.json` の `sessions[]` | 同上 |
 | 稼働中か | コアのロックとホスト | `cos project show`・`cos task show` |
 | working・idle・blocked・done・error | Herdr App（hc の状態） | `herdr-cos status` |
-| どのタブ・ペインか | Herdr App | `herdr-cos status` が `cos.*` ラベルと `host_env` で突き合わせる |
+| どのタブ・ペインか | Herdr App | `herdr-cos status` が `host_env` で突き合わせる |
 
 二重起動の防止
 

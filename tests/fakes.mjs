@@ -87,7 +87,20 @@ export function makeFakes(init = {}) {
       space.tabs.push({ id: nextId("tb"), name: a.name ?? String(space.tabs.length + 1), terminals: [{ terminal }], argv: a.argv ?? null });
       return { code: 0, stdout: JSON.stringify({ pane: nextId("p"), terminal }), stderr: "" };
     }
-    if (command === "space.select" || command === "tab.select") return { code: 0, stdout: "{}", stderr: "" };
+    if (command === "pane.split") {
+      const hit = state.spaces.flatMap((sp) => sp.tabs).find((t) => t.terminals.some((x) => x.pane === a.pane));
+      if (!hit) return { code: 1, stdout: JSON.stringify({ error: "no such pane" }), stderr: "" };
+      const pane = nextId("p");
+      const terminal = nextId("t");
+      hit.terminals.push({ terminal, pane, name: null, argv: a.argv });
+      return { code: 0, stdout: JSON.stringify({ pane, terminal }), stderr: "" };
+    }
+    if (command === "pane.rename") {
+      const entry = state.spaces.flatMap((sp) => sp.tabs).flatMap((t) => t.terminals).find((x) => x.pane === a.pane);
+      if (entry) entry.name = a.name;
+      return { code: 0, stdout: JSON.stringify({ ok: true }), stderr: "" };
+    }
+    if (["space.select", "tab.select", "pane.focus"].includes(command)) return { code: 0, stdout: "{}", stderr: "" };
     return { code: 1, stdout: JSON.stringify({ error: `unknown ${command}` }), stderr: "" };
   };
 

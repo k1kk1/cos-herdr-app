@@ -11,6 +11,9 @@ herdr-cos project open <slug>                 # スペース <slug> とタブ or
 herdr-cos project new <slug> [--root <path> | --clone <url>] [--name <名前>] [--memory]
 herdr-cos task open <task> [--project <slug>] # タブ <task> で cos task start <task> --role lead
 herdr-cos task new [<task>] --project <slug> [--title <題名>] [--repo <name>]... [--base <ref>] [--brief <file>]
+herdr-cos task done <task> [--project <slug>] [--note <文>]   # cos task done。タブは閉じずに示すだけ
+herdr-cos worker start --role <役割> [--task <task>] [--project <slug>] [--agent <a> [--model <m>] [--effort <e>]]
+herdr-cos status [--project <slug>]           # タスクの進み具合とセッションをタブ・ペインと突き合わせて一覧
 herdr-cos routing [--role <役割>]             # routing.toml の役割ごとの候補（agent・model・effort）
 herdr-cos config check                        # routing.toml を検査（問題があれば終了コード 2）
 herdr-cos --skill                             # 委任の手順 skill/SKILL.md と利用者の delegation.md
@@ -37,6 +40,20 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 | コアが失敗 | Herdr App には何もしない。コアの終了コードを返す |
 
 全体用タスク（`--global`）は Phase 1 では扱いません。
+
+## ワーカーのペインと状態の一覧
+
+| 場面 | 動き |
+| --- | --- |
+| `worker start` の対象 | `--task`・`--project`、なければ `COS_TASK`・`COS_PROJECT`。親のセッションは `COS_SESSION`（同じタスクのときだけ `--parent` に渡す） |
+| 分割するペイン | 呼び出し元の `HERDR_PANE_ID`（フォーカスに頼らない）。ないときは `herdr_unavailable` で止める |
+| 同じ役割のセッションが稼働中 | 新しく作らず、記録の `host_env` のペインがあるタブを `tab.select`・`pane.focus` で選ぶ |
+| 起動の前 | `cos task start … --print --json` でコアに確かめ、失敗ならペインを作らずコアの終了コードを返す |
+| 起動 | `pane.split {pane, direction: "right", argv}`。argv は `cos task start <task> --project <slug> --role <役割> --agent <a> [--model] [--effort] [--parent]` を `/bin/zsh -lic` で包んだもの（`tab.new` と同じ包み方。向きは実機では効かない） |
+| ペインの名前 | `pane.rename` で `<役割>:<エージェント>`。同じタブに同名があれば `<役割>-2:<エージェント>`。hc の端末名はコロンを使えないので付けない |
+| セッション ID | 最大 5 秒 `cos task show` を読み、新しいセッションを結果の `session` に入れる（間に合わなければ `null`） |
+| `status` | `cos task list` の planned・active・waiting のタスク（legacy を除く）と、active・waiting の `cos task show` のセッションを、`host_env` の `HERDR_PANE_ID`（なければ `HC_TERMINAL_ID`）で `herdr-app ls` のペインと突き合わせる。Herdr App を読めなければ `host: null` でコアの記録だけ |
+| `task done` | `cos task done` を呼び、リードのペインのタブ（なければタスク名のタブ）を示す。タブは閉じず、閉じるかはオーナーに確認する（結果の `close.step` が `tab.close`） |
 
 ## ワーカーのエージェントの決め方（routing.toml）
 
