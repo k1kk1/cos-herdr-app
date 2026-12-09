@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCli } from "../lib/cli.js";
+import { guidePath } from "../lib/routing.js";
 import { WS, errorReply, projectReply, taskReply } from "./fakes.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -34,7 +35,7 @@ function run(args) {
     execFile(
       process.execPath,
       [BIN, ...args],
-      { env: { ...process.env, STUB_DIR: dir, HERDR_COS_CORE: STUB_COS, HERDR_COS_HERDR_APP: STUB_APP, HERDR_COS_HC: STUB_HC } },
+      { env: { ...process.env, STUB_DIR: dir, HERDR_APP_HOME: dir, HERDR_COS_CORE: STUB_COS, HERDR_COS_HERDR_APP: STUB_APP, HERDR_COS_HC: STUB_HC } },
       (err, stdout, stderr) => resolve({ code: err ? err.code : 0, stdout, stderr }),
     );
   });
@@ -58,7 +59,7 @@ describe("bin/herdr-cos with stubbed core and window", () => {
     const window = JSON.parse(readFileSync(join(dir, "window.json"), "utf8"));
     assert.equal(window.spaces.length, 1);
     assert.equal(window.spaces[0].folder, `${WS}/demo`);
-    assert.deepEqual(window.spaces[0].tabs[0].argv, [STUB_COS, "start", "--project", "demo"]);
+    assert.deepEqual(window.spaces[0].tabs[0].argv, [STUB_COS, "start", "--project", "demo", "--prompt-file", guidePath("orchestrator")]);
     assert.equal(window.spaces[0].tabs[0].name, "orchestrator");
 
     // The orchestrator's lock is held by the process in that tab's terminal (hc get gives its pid).
@@ -81,7 +82,7 @@ describe("bin/herdr-cos with stubbed core and window", () => {
     assert.equal(out.lead, "started");
     const window = JSON.parse(readFileSync(join(dir, "window.json"), "utf8"));
     const tab = window.spaces[0].tabs.find((t) => t.name === "fix-20261209");
-    assert.deepEqual(tab.argv, [STUB_COS, "task", "start", "fix-20261209", "--project", "demo", "--role", "lead"]);
+    assert.deepEqual(tab.argv, [STUB_COS, "task", "start", "fix-20261209", "--project", "demo", "--role", "lead", "--guide-file", guidePath("lead")]);
     assert.deepEqual(log("cos.log")[0], ["task", "new", "fix-20261209", "--project", "demo", "--title", "Fix", "--json"]);
   });
 

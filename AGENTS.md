@@ -1,10 +1,12 @@
 # AGENTS.md — cos-herdr-app 開発ルール
 
 ## このリポジトリの役割
-- COS（chief-of-staff の `cos`）と Herdr App をつなぐ連携層で、CLI `bin/herdr-cos` と Mod（`main.js`・`mod-logic.js`・`mod.json`）を持つ。
+- COS（chief-of-staff の `cos`）と Herdr App をつなぐ連携層で、CLI `bin/herdr-cos` と Mod（`main.js`・`mod-logic.js`・`mod-watch.js`・`mod.json`）と、起動するセッションに渡す役割ごとの手順（`skill/`）を持つ。
 - プロジェクト・タスク・ロック・記録の正本はコアの `cos` が持つ。ここではスペースとタブを探すか作り、その中で `cos` を起動するだけにし、コアの判断や状態をこちらへ複製しない。
 - コアとは `cos … --json` が返す JSON だけでつながり、コアの内部モジュールやファイルを直接読まない。頼る項目を変えたら `docs/cos-json-contract.md` を同じ変更で更新する。契約の正本は chief-of-staff 側の仕様文書にある。
 - COS 本体の変更は chief-of-staff、ほかの Herdr 用 Mod とプラグインは herdr-plugins で行う。
+
+- 手順（`skill/`）には判断の仕方だけを書き、コマンドが守ること（二重起動・作業中は閉じないなど）を重ねて書かない。
 
 ## 開発と検証
 - 変更後は `node --test tests` と `herdr-app check .` を通す。テストはコアと Herdr App を `tests/fakes.mjs` と `tests/stubs/` の置き換えで確かめ、本物の `cos` や本番の `~/.cos/`・Herdr App の状態を使わない。

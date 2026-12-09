@@ -25,6 +25,8 @@ if (command === "space.new") {
     process.exit(1);
   }
   s.tabs.push({ id: id("tb"), name: a.name, argv: a.argv ?? null, terminals: [{ terminal: id("t") }] });
+} else if (command === "tab.close") {
+  for (const sp of win.spaces) sp.tabs = sp.tabs.filter((t) => t.id !== a.id);
 } else if (command !== "space.select" && command !== "tab.select") {
   process.stdout.write(JSON.stringify({ error: `unknown ${command}` }));
   process.exit(1);

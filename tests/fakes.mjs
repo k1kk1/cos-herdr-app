@@ -100,6 +100,14 @@ export function makeFakes(init = {}) {
       state.paneNames = { ...(state.paneNames ?? {}), [a.pane]: a.name };
       return { code: 0, stdout: JSON.stringify({ ok: true }), stderr: "" };
     }
+    if (command === "tab.close" || command === "pane.close") {
+      for (const sp of state.spaces) {
+        if (command === "tab.close") sp.tabs = sp.tabs.filter((t) => t.id !== a.id);
+        else for (const t of sp.tabs) t.terminals = t.terminals.filter((x) => x.pane !== a.pane);
+      }
+      init.onClose?.(command, a);
+      return { code: 0, stdout: "{}", stderr: "" };
+    }
     if (["space.select", "tab.select", "pane.focus"].includes(command)) return { code: 0, stdout: "{}", stderr: "" };
     return { code: 1, stdout: JSON.stringify({ error: `unknown ${command}` }), stderr: "" };
   };
@@ -115,6 +123,14 @@ export function makeFakes(init = {}) {
     const [k, ...v] = label.split("=");
     state.labels = { ...(state.labels ?? {}), [address]: { ...(state.labels?.[address] ?? {}), [k]: v.join("=") } };
   };
+  // The role guides are there; no delegation.md or routing.toml unless a test adds them.
+  const readFile = async (p) => (/\/skill\/(orchestrator|lead|worker)\.md$/.test(p) ? "guide\n" : null);
+  const marks = new Set();
+  const closing = {
+    markClosing: async (ts) => ts.forEach((t) => marks.add(t)),
+    unmarkClosing: async (ts) => ts.forEach((t) => marks.delete(t)),
+    wasClosing: async (t) => marks.has(t),
+  };
   const processAncestors = async (pid) => (init.ancestors ?? {})[pid] ?? [];
   const deps = {
     runCos,
@@ -122,6 +138,10 @@ export function makeFakes(init = {}) {
     terminalInfo,
     hcLabel,
     processAncestors,
+    readFile,
+    ...closing,
+    stopWaitMs: 0,
+    sessionWaitMs: 0,
     cosBin: "cos",
     homeDir: "/home/u",
     now: () => new Date(2026, 11, 9),

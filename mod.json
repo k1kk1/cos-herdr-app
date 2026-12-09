@@ -2,13 +2,13 @@
   "place": "none",
   "title": "COS",
   "focusable": true,
-  "overlay": { "kind": "dialog", "width": 440, "height": 400 },
+  "overlay": { "kind": "dialog", "width": 440, "height": 520 },
   "palette": [
     {
-      "title": "COS: プロジェクト・タスクを開く／作る…",
+      "title": "COS: プロジェクト・タスクを開く／作る／再開する／片付ける…",
       "command": "mod.open",
       "args": { "name": "herdr-cos" },
-      "words": "cos chief of staff project task orchestrator lead space tab open new プロジェクト タスク 開く 作る オーケストレーター リード"
+      "words": "cos chief of staff project task orchestrator lead space tab open new resume clean プロジェクト タスク 開く 作る 再開 片付け オーケストレーター リード"
     }
   ]
 }
