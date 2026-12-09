@@ -42,7 +42,7 @@
 | プロジェクト | スペース（`folder` = `~/COS/projects/<slug>`） | `herdr-app do space.new` | — |
 | オーケストレーター | スペースの先頭タブ | `space.new` の `tab`・`argv` | `cos start --project <slug>` |
 | タスク | スペース内のタブ | `herdr-app do tab.new {space, name, folder, argv}` | `cos task start <task> --role lead`（再開は `cos task resume <task> --role lead`） |
-| ワーカー | タスクのタブ内の分割ペイン | `herdr-app do pane.split {pane: $HERDR_PANE_ID, direction: "right", argv}` | `cos task start <task> --role <役割> --agent <a> --parent $COS_SESSION` |
+| ワーカー | タスクのタブ内の分割ペイン | `herdr-app do pane.split {pane: <呼び出し元のペイン>, direction: "right", argv}`（ペインは `HC_TERMINAL_ID` から `herdr-app ls` で引く） | `cos task start <task> --role <役割> --agent <a> --parent $COS_SESSION` |
 
 - タブとペインの `argv` は常に `cos` コマンドにする（ロック・作業フォルダ・記録・ルールの除外をコアが担う）
 - ペインの作業フォルダはコアが決める（`pane.split` に `folder` 引数がないため `cos task start` が移る）
@@ -58,7 +58,7 @@
 | オーケストレーターのタブ | `orchestrator` | `orchestrator` |
 | タスクのタブ | タスク ID | `herdr-commands-20261209` |
 | ペイン | `<役割>:<エージェント>` | `lead:claude`・`impl:codex` |
-| hc 端末の名前 | 付けない（`a-z 0-9 - _` だけでコロンを使えないため 名前はペインの表示名だけに付ける） | — |
+| hc 端末の名前 | 付けない（`a-z 0-9 - _` だけでコロンを使えないため） 代わりにラベル `cos.pane=<役割>:<エージェント>` を付ける（`herdr-app ls` に `pane.rename` の名前が出ないため `status` はラベルから読む） | `cos.pane=impl:codex` |
 
 名前が重なったとき
 
@@ -80,7 +80,7 @@
 | `herdr-cos task new <task>` | `cos task new --json` | `task open` と同じ |
 | `herdr-cos task open <task>` | `cos task show --json` | プロジェクトのスペースにタブを作りリードを起動 同名タブ・稼働中のリードがあれば選ぶだけ |
 | `herdr-cos task resume <task>` | `cos task show --json` → `cos task resume --role lead --print --json` | リードが稼働中ならそのタブを選ぶだけ 止まっていればタスクのタブ（あれば中のペインを分割 なければ `tab.new`）で `cos task resume <task> --role lead` |
-| `herdr-cos worker start --role <役割>` | `cos task show --json` → `cos task start --print --json` | 呼び出し元のペイン（`HERDR_PANE_ID`）を `pane.split` で分割し `cos task start --role <役割> --agent <a> --parent $COS_SESSION` を起動 ペイン名は `<役割>:<エージェント>` 同じ役割が稼働中ならそのペインを選ぶだけ（`--new` で `impl-2` などとして並べる） `--prompt-file`・`--retry-of` は `cos task start` へそのまま渡す 呼び出し元がタスクのタブでなければ何も開かない |
+| `herdr-cos worker start --role <役割>` | `cos task show --json` → `cos task start --print --json` | 呼び出し元のペイン（`HC_TERMINAL_ID` から `herdr-app ls` で引く `HERDR_PANE_ID` があればそれ）を `pane.split` で分割し `cos task start --role <役割> --agent <a> --parent $COS_SESSION` を起動 ペイン名は `<役割>:<エージェント>` 同じ役割が稼働中ならそのペインを選ぶだけ（`--new` で `impl-2` などとして並べる） `--prompt-file`・`--retry-of` は `cos task start` へそのまま渡す 呼び出し元がタスクのタブでなければ何も開かない |
 | `herdr-cos status` | `cos task list --json`・`cos task show --json` | `herdr-app ls` を読み セッションの `host_env` のペインと突き合わせる |
 | `herdr-cos task done <task>` | `cos task done --json` | タスクのタブを示すだけ（閉じるかはオーナーに確認する 自動で閉じない） |
 | `herdr-cos routing`・`config check`・`--skill` | `config check` だけ `cos start --global --agent <a> --print --json` | なし（`routing.toml` と委任の手順を読む） |
@@ -188,8 +188,8 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 
 段 0 で確かめた（`pane.split` の返り値・`cos task start` で包んだエージェントの認識・claude と pi のルールの除外・claude の会話 ID）以外で 実機の通し確認で確かめること
 
-- `pane.rename` で付けた `<役割>:<エージェント>` が実際のペイン ID で `herdr-app ls` の名前に出るか
-- `herdr-cos worker start` のペインでセッションの `host_env` に `HERDR_PANE_ID` が入り `herdr-cos status` が突き合わせられるか
+- リードが自分のペインから（`HERDR_PANE_ID` なしで）`herdr-cos worker start` を実行して分割できるか（段 7 では SSH で `HERDR_PANE_ID` を補って確認した）
+- `herdr-cos status` の `live.name` にラベル `cos.pane` の名前が出るか
 - `herdr-cos task resume` で claude・codex・pi の会話が続くか（pi はモデルが前の会話を覚えているか）
 - Herdr App でタブ・ペインを閉じたあと `cos task show` の `running` が `false` になるか
 - Herdr App 内で起動したエージェントのログ取込と hook・MCP の動作

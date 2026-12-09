@@ -71,7 +71,9 @@ describe("worker start", () => {
     assert.equal(args.pane, "pL");
     assert.deepEqual(args.argv.slice(0, 2), ["/bin/zsh", "-lic"]);
     assert.deepEqual(args.argv.slice(4), ["cos", "task", "start", "t1", "--project", "demo", "--role", "impl", "--agent", "codex", "--parent", "s1"]);
-    assert.equal(state.spaces[0].tabs[0].terminals.at(-1).name, "impl:codex");
+    const made = state.spaces[0].tabs[0].terminals.at(-1);
+    assert.equal(state.paneNames[made.pane], "impl:codex");
+    assert.equal(state.labels[made.terminal]["cos.pane"], "impl:codex");
     assert.match(workerSummary(out), /impl:codex を起動しました/);
   });
 
@@ -146,6 +148,43 @@ describe("worker start options", () => {
     const cli = parseCli(["worker", "start", "--role", "impl", "--task", "t", "--project", "p", "--new", "--retry-of", "s2", "--prompt-file", "a.md", "--json"]);
     assert.deepEqual([cli.opts.new, cli.opts.retryOf, cli.opts.promptFile], [true, "s2", "a.md"]);
     assert.equal(parseCli(["worker", "start", "--retry-of", "s2"]).command, "worker start");
+  });
+});
+
+describe("Herdr App panes without HERDR_PANE_ID (live check)", () => {
+  it("finds the caller's pane from HC_TERMINAL_ID and splits it", async () => {
+    const f = setup();
+    delete f.deps.env.HERDR_PANE_ID;
+    const out = await workerStart(f.deps, { role: "impl", agent: "codex" });
+    assert.equal(out.worker, "started");
+    assert.equal(JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]).pane, "pL");
+  });
+
+  it("refuses an HC_TERMINAL_ID in the orchestrator's tab and opens nothing", async () => {
+    const f = setup();
+    f.state.spaces[0].tabs.unshift({ id: "tbO", name: "orchestrator", terminals: [{ terminal: "tO", pane: "pO" }] });
+    f.deps.env = { ...ENV, HC_TERMINAL_ID: "tO" };
+    delete f.deps.env.HERDR_PANE_ID;
+    let err;
+    await workerStart(f.deps, { role: "impl", agent: "codex" }).catch((e) => (err = errorResult(e)));
+    assert.equal(err.error.code, "not_task_tab");
+    assert.equal(f.calls.herdr.filter((c) => c[0] === "do").length, 0);
+  });
+
+  it("status reads the pane name from the terminal's cos.pane label when ls has none", async () => {
+    const spaces = window();
+    spaces[0].tabs[0].terminals.push({ terminal: "tW", pane: "pW", name: null, status: "working" });
+    const impl = { id: "s2", role: "impl", agent: "codex", running: true, host_env: { HC_TERMINAL_ID: "tW" } };
+    const f = makeFakes({
+      spaces,
+      core: {
+        "task list": { schema: "cos.task-list/1", ok: true, tasks: [{ id: "t1", project: "demo", status: "active" }] },
+        "task show": taskReply("t1", "demo", { status: "active", sessions: [impl] }),
+      },
+    });
+    await f.deps.hcLabel("tW", "cos.pane=impl:codex");
+    const out = await status(f.deps, {});
+    assert.equal(out.tasks[0].sessions[0].live.name, "impl:codex");
   });
 });
 
@@ -231,6 +270,24 @@ describe("task resume", () => {
     assert.equal(split.pane, "pOld");
     assert.deepEqual(split.argv.slice(4), ["cos", "task", "resume", "t1", "--project", "demo", "--role", "lead"]);
     assert.equal(f.creating().length, 1);
+  });
+
+  it("names the resumed lead's new pane lead:<agent> in both the split and the new tab", async () => {
+    const spaces = window();
+    spaces[0].tabs[0].terminals[0].name = null;
+    const f = makeFakes({ spaces, core: core() });
+    await taskResume(f.deps, "t1", { project: "demo" });
+    const split = f.calls.herdr.find((c) => c[1] === "pane.split");
+    assert.ok(split, "resumes beside the stopped lead");
+    const made = f.state.spaces[0].tabs[0].terminals.at(-1);
+    assert.equal(f.state.paneNames[made.pane], "lead:claude");
+    assert.equal(f.state.labels[made.terminal]["cos.pane"], "lead:claude");
+    assert.equal(f.state.paneNames.pL, undefined, "the stopped lead's pane keeps its name");
+
+    const g = makeFakes({ spaces: [{ ...window()[0], tabs: [] }], core: core() });
+    await taskResume(g.deps, "t1", { project: "demo" });
+    const tab = g.state.spaces[0].tabs[0];
+    assert.equal(g.state.labels[tab.terminals[0].terminal]["cos.pane"], "lead:claude");
   });
 
   it("only selects the tab while the lead runs", async () => {

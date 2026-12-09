@@ -96,8 +96,8 @@ export function makeFakes(init = {}) {
       return { code: 0, stdout: JSON.stringify({ pane, terminal }), stderr: "" };
     }
     if (command === "pane.rename") {
-      const entry = state.spaces.flatMap((sp) => sp.tabs).flatMap((t) => t.terminals).find((x) => x.pane === a.pane);
-      if (entry) entry.name = a.name;
+      // Like Herdr App: the pane is named on screen, but `ls` keeps the hc terminal's name.
+      state.paneNames = { ...(state.paneNames ?? {}), [a.pane]: a.name };
       return { code: 0, stdout: JSON.stringify({ ok: true }), stderr: "" };
     }
     if (["space.select", "tab.select", "pane.focus"].includes(command)) return { code: 0, stdout: "{}", stderr: "" };
@@ -107,13 +107,20 @@ export function makeFakes(init = {}) {
   // hc get: a terminal's shell pid (state.pids); ps: the lock holder's parents (init.ancestors).
   const terminalInfo = async (address) => {
     calls.hc = (calls.hc ?? []).concat([address]);
-    return address in state.pids ? { pid: state.pids[address], foregroundPid: null } : null;
+    const labels = state.labels?.[address] ?? {};
+    if (address in state.pids) return { pid: state.pids[address], foregroundPid: null, labels };
+    return state.labels?.[address] ? { pid: null, foregroundPid: null, labels } : null;
+  };
+  const hcLabel = async (address, label) => {
+    const [k, ...v] = label.split("=");
+    state.labels = { ...(state.labels ?? {}), [address]: { ...(state.labels?.[address] ?? {}), [k]: v.join("=") } };
   };
   const processAncestors = async (pid) => (init.ancestors ?? {})[pid] ?? [];
   const deps = {
     runCos,
     herdrApp,
     terminalInfo,
+    hcLabel,
     processAncestors,
     cosBin: "cos",
     homeDir: "/home/u",

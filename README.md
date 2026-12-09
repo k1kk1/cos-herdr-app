@@ -54,7 +54,7 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 | 場面 | 動き |
 | --- | --- |
 | `worker start` の対象 | `--task`・`--project`、なければ `COS_TASK`・`COS_PROJECT`。親のセッションは `COS_SESSION`（同じタスクのときだけ `--parent` に渡す） |
-| 分割するペイン | 呼び出し元の `HERDR_PANE_ID`（フォーカスに頼らない）。ないときは `herdr_unavailable` で止める |
+| 分割するペイン | 呼び出し元のペイン（フォーカスに頼らない）。Herdr App のペインの環境には `HERDR_PANE_ID` がなく `HC_TERMINAL_ID` があるので、`herdr-app ls` の端末からペインとタブを引く（`HERDR_PANE_ID` があればそれを使う）。どちらもないときは `herdr_unavailable` で止める |
 | 呼び出し元のペインがタスクのタブにない | タスク名のタブ（またはそのタスクのセッションのペインがあるタブ）でなければ `not_task_tab`（2）で止め、何も開かない（オーケストレーターのタブを分割しない） |
 | 同じ役割のセッションが稼働中 | 新しく作らず、記録の `host_env` のペインがあるタブを `tab.select`・`pane.focus` で選ぶ |
 | `--new` | 同じ役割が稼働中でも、番号付きの役割（`impl-2` から、タスクで使っていない番号）で新しく起動する。候補は `impl` の定義を使う |
@@ -62,7 +62,7 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 | `--retry-of <sN>` | `routing.toml` で `sN` の次の候補を選び、`cos task start --retry-of <sN>` へそのまま渡す。`--role` を省くと `sN` の役割 |
 | 起動の前 | `cos task start … --print --json` でコアに確かめ、失敗ならペインを作らずコアの終了コードを返す |
 | 起動 | `pane.split {pane, direction: "right", argv}`。argv は `cos task start <task> --project <slug> --role <役割> --agent <a> [--model] [--effort] [--parent]` を `/bin/zsh -lic` で包んだもの（`tab.new` と同じ包み方。向きは実機では効かない） |
-| ペインの名前 | `pane.rename` で `<役割>:<エージェント>`。同じタブに同名があれば `<役割>-2:<エージェント>`。hc の端末名はコロンを使えないので付けない |
+| ペインの名前 | `pane.rename` で `<役割>:<エージェント>`。同じタブに同名があれば `<役割>-2:<エージェント>`。`herdr-app ls` には `pane.rename` の名前が出ない（`name` は hc の端末名で、コロンを使えない）ので、同じ名前を端末のラベル `cos.pane` にも付け、`status` と名前の重なりの判定はそこから読む。`task resume` で起動したリードのペインも `lead:<エージェント>` と名付ける（止まった旧リードのペインは閉じない） |
 | セッション ID | 最大 5 秒 `cos task show` を読み、新しいセッションを結果の `session` に入れる（間に合わなければ `null`） |
 | `status` | `cos task list` の planned・active・waiting のタスク（legacy を除く）と、active・waiting の `cos task show` のセッションを、`host_env` の `HERDR_PANE_ID`（なければ `HC_TERMINAL_ID`）で `herdr-app ls` のペインと突き合わせる。Herdr App を読めなければ `host: null` でコアの記録だけ |
 | `task done` | `cos task done` を呼び、リードのペインのタブ（なければタスク名のタブ）を示す。タブは閉じず、閉じるかはオーナーに確認する（結果の `close.step` が `tab.close`） |

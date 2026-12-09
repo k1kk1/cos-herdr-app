@@ -26,7 +26,7 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 - タスクは `reply.task`（なければ `reply` 自身）から `id`・`scope`・`project`・`status`・`title` を読みます。
 - `config check` は `cos.launch-plan/1` の中身を読みません。成功なら起動できる、`error.code: "unsupported_agent"` なら起動できないとし、それ以外の失敗（`cos` がない・設定がないなど）は固定の 4 種の一覧で判断します。
 - ワーカーの候補選び（`worker start --role`）はタスクの `sessions[]` から `id`・`role`・`agent`・`model`・`retry_of` を読みます。`differ_from` は同じ役割（`impl-2` のような番号付きを含む）のセッションの `agent`、`--retry-of` は `retry_of` をたどった連鎖の長さと使ったエージェントに使います。`retry_of` はコアが `cos task start --retry-of` の値をセッションに記録する項目で、ないときは連鎖を 1 とみなします。
-- `worker start` と `status` はタスクの `sessions[]` から `id`・`role`・`agent`・`model`・`parent`・`running`（`show` のときだけコアが計算する）・`ended_at`・`host_env.HERDR_PANE_ID`・`host_env.HC_TERMINAL_ID` を読みます。同じ役割で `running: true` のセッションがあれば新しく起動しません。ペインとの突き合わせは `host_env` だけで行います。
+- `worker start` と `status` はタスクの `sessions[]` から `id`・`role`・`agent`・`model`・`parent`・`running`（`show` のときだけコアが計算する）・`ended_at`・`host_env.HERDR_PANE_ID`・`host_env.HC_TERMINAL_ID` を読みます（Herdr App のペインには `HC_TERMINAL_ID` だけが入るので、実際の突き合わせはほぼ `HC_TERMINAL_ID` で行う）。同じ役割で `running: true` のセッションがあれば新しく起動しません。ペインとの突き合わせは `host_env` だけで行います。
 - `worker start` は `cos.launch-plan/1` の中身を読みません。成功なら起動してよいとし、失敗ならペインを作りません。`--new` の番号付きの役割は `sessions[].role` で使われていない番号から決めます。呼び出し元のペインがタスクのタブにあるかは、タブ名がタスク ID か、そのタブにタスクのセッションの `host_env` のペインがあるかで判断します。
 - `task resume` は `cos.launch-plan/1` の `resume.from`・`resume.conversation`・`record.agent` だけを結果の `resume` に写します。失敗ならタブもペインも作りません。ルールの除外（`rules`）と会話の再開はコアが起動の中で行い、連携層は argv に足しません。
 - `status` は `cos.task-list/1` の `tasks[]` から `id`・`project`・`title`・`status`・`progress{done,total,note}`・`lead_running`・`legacy` を読みます。
