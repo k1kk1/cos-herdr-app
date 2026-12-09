@@ -38,7 +38,7 @@ describe("mod dialog", () => {
 
   it("guesses the project from a COS project folder", () => {
     assert.equal(guessProjectSlug("/Users/k/COS/projects/chief-of-staff"), "chief-of-staff");
-    assert.equal(guessProjectSlug("/Users/k/COS/projects/cos/tasks/t/repos/cos"), "cos");
+    assert.equal(guessProjectSlug("/Users/k/COS/projects/cos/tasks/t/worktrees/cos"), "cos");
     assert.equal(guessProjectSlug("/Users/k/src/app"), null);
   });
 
