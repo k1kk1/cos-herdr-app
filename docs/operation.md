@@ -171,6 +171,7 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 | 個別ルール `AGENTS.md` | 確認の粒度・依頼の整理の型・安全境界・範囲・返答の書き方 |
 | `~/.cos/config.toml` | 学習・要約の実行役（`[functions.*]`）・ホストなしで起動するときの既定のエージェント（`[default]`・`[projects.<slug>]`・`[agents.<agent>]`） |
 
+- 新しいリード（`task new`・`task open`）は `[roles.lead]` の先頭の候補で起動する なければ `config.toml` の既定 再開はコアが前のセッションのエージェントを使う
 - Herdr App では `herdr-cos worker start` が `routing.toml` から選んで `--agent`・`--model`・`--effort` を必ず明示し `config.toml` の既定を上書きする `--agent` を付ければそれを使う `differ_from` の役割（例 review は impl）と同じエージェントの候補は飛ばす
 - hc のテンプレート（`~/.config/herdr-core/templates/`）は役割の定義に使わない（切り替えの順を持てないため）
 - `routing.toml` の検査は `herdr-cos config check` 役割ごとの解決結果は `herdr-cos routing --json`
