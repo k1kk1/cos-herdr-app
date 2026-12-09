@@ -11,17 +11,22 @@ herdr-cos project open <slug>                 # スペース <slug> とタブ or
 herdr-cos project new <slug> [--root <path> | --clone <url>] [--name <名前>] [--memory]
 herdr-cos task open <task> [--project <slug>] # タブ <task> で cos task start <task> --role lead
 herdr-cos task new [<task>] --project <slug> [--title <題名>] [--repo <name>]... [--base <ref>] [--brief <file>]
-herdr-cos task resume <task> [--project <slug>]  # 止まったリードを cos task resume で再開（稼働中なら選ぶだけ）
+herdr-cos task resume <task> [--project <slug>]  # 止まったリードを cos task resume で再開（稼働中なら選ぶだけ）。完了・片付け後も同じ
+herdr-cos task wait [<task>...] [--project <slug>] [--timeout <秒>]   # 確認待ち・リードの終了や中断・入力待ちになるまで待つ
 herdr-cos task done <task> [--project <slug>] [--note <文>]   # cos task done。タブは閉じずに示すだけ
+herdr-cos task done <task> --close            # 作業中のものがなければタブを閉じてから完了を記録
+herdr-cos task clean <task> [--project <slug>] [--yes] [--keep-branch] [--force]   # 確認してタブを閉じ、worktree と取り込み済みブランチを消す
+herdr-cos task resumable [--project <slug>]   # 再開できるタスクの一覧（手で閉じて完了になったものが先頭）
 herdr-cos worker start --role <役割> [--task <task>] [--project <slug>] [--agent <a> [--model <m>] [--effort <e>]]
                        [--prompt-file <file>] [--new] [--retry-of <sN>]
+herdr-cos worker close <sN> | --role <役割> [--task <task>] [--project <slug>]   # 結果を受け取り終えたワーカーのペインを閉じる
 herdr-cos status [--project <slug>]           # タスクの進み具合とセッションをタブ・ペインと突き合わせて一覧
 herdr-cos routing [--role <役割>]             # routing.toml の役割ごとの候補（agent・model・effort）
 herdr-cos config check                        # routing.toml を検査（問題があれば終了コード 2）
-herdr-cos --skill                             # 委任の手順 skill/SKILL.md と利用者の delegation.md
+herdr-cos --skill [--role <役割>]             # 役割ごとの手順（skill/）と利用者の delegation.md
 ```
 
-`--json` を付けると結果を 1 つの JSON で出します。オーケストレーターやリードは端末からこの CLI を使い、オーナーはコマンドパレットの「COS: プロジェクト・タスクを開く／作る…」から開くダイアログで 4 つの操作を選びます。
+`--json` を付けると結果を 1 つの JSON で出します。オーケストレーターやリードは端末からこの CLI を使い、オーナーはコマンドパレットの「COS: プロジェクト・タスクを開く／作る／再開する／片付ける…」から開くダイアログで 6 つの操作（プロジェクトを開く・作る、タスクを開く・作る・再開する・片付ける）を選びます。再開では、再開できるタスクが一覧に出ます。片付けでは、消すものと閉じるタブを示して確認します（`y` か「片付ける」で実行）。
 
 `cos` と `herdr-app` は PATH から探し、見つからなければ `~/.local/bin` を見ます。`HERDR_COS_CORE`・`HERDR_COS_HERDR_APP`・`HERDR_COS_HC` で差し替えられます。
 
@@ -43,9 +48,41 @@ herdr-cos --skill                             # 委任の手順 skill/SKILL.md �
 
 pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上限にします。全体用タスク（`--global`）は扱いません。
 
-`task resume` で会話を続けるかはコアが決めます。同じ役割の直前のセッションが同じエージェントで会話 ID を持っていればその会話を続け（claude `--resume`・pi `--session-id`・codex `codex resume`）、なければ進み具合のメモと `report.md` を最初の指示に入れて新しく起動します。会話 ID があってもエージェントの保存先に会話がなければ、新しい会話で起動して `warnings[]` に `conversation_missing` を出します。結果の `resume{from, conversation, agent}` にどちらになったかが出ます。
+`task resume` で会話を続けるかはコアが決めます。同じ役割の直前のセッションが同じエージェントで会話 ID を持っていればその会話を続け（claude `--resume`・pi `--session-id`・codex `codex resume`）、なければ進み具合のメモと前の報告を最初の指示に入れて新しく起動します。完了（`done`）・片付け（`cleaned`）のあとでも `active` に戻して再開し、片付け後はコアが同じ場所に worktree を作り直します。会話 ID があってもエージェントの保存先に会話がなければ、新しい会話で起動して `warnings[]` に `conversation_missing` を出します。結果の `resume{from, conversation, status, worktrees, agent}` に、どちらになったかと作り直す worktree が出ます。
 
 タスクのセッション（リード・ワーカー）は、作業フォルダより上にある作業場所の `AGENTS.md` などを読まずに起動します。外すのはコアの `cos task start|resume` で、連携層は何もしません（claude は `claudeMdExcludes`、pi は同梱の拡張、codex・antigravity は元から読まない）。タスクのセッションにも当てたい決まりは作業場所の `AGENTS.task.md` に置きます。
+
+## 最初の指示に入れる手順
+
+`herdr-cos` が起動するオーケストレーター・リード・ワーカー（再開を含む）には、役割の手順 [skill/orchestrator.md](skill/orchestrator.md)・[skill/lead.md](skill/lead.md)・[skill/worker.md](skill/worker.md)（`lead` 以外の役割すべて）の本文を最初の指示に入れます。利用者の `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md` があれば、そのあとに続けます。渡すのは `cos start --prompt-file` と `cos task start|resume --guide-file` で、`herdr-cos` を通さない起動（Orca・素の端末）には入りません。同じ内容は `herdr-cos --skill --role <役割>` で読めます（`--role` を省くと `COS_ROLE`、なければオーケストレーター）。
+
+手順に書くのは、完了の条件との照合・差し戻し・ワーカーを使うかのような判断だけです。二重起動、作業中は閉じない、未マージのブランチは消さない、タスクのタブ以外を分割しない、といったことはコマンドが守ります。
+
+## 待つ・閉じる・片付ける
+
+| 場面 | 動き |
+| --- | --- |
+| `task wait` | 3 秒ごとに `cos task show` とペインの状態を読み、どれかのタスクが次のどれかになったら戻る：`waiting`（確認待ち）・`lead_stopped`（リードが終わった）・`lead_interrupted`（リードが中断した）・`lead_blocked`（リードが入力待ち、hc の `blocked`）・`tab_closed`（タブが手で閉じられて完了）・`finished`（それ以外の完了・中止・片付け済み）。既にそうならすぐ戻る。時間切れは `timed_out: true`（終了コード 0）。`<task>` を省くと、呼んだ時点で `active`・`waiting` のタスクすべて。待っている間に起きた中断は、手で閉じた記録が間に合うよう 15 秒続いてから返す |
+| 閉じる対象 | プロジェクトのスペースにあるタスクのタブ（タブ名がタスク ID か、中の端末がこのタスクの `cos task start\|resume` で起動したもの）と、コアが稼働中とするセッションのペインだけ。`orchestrator` という名前のタブと、オーケストレーターのロックの pid がある端末のタブは、どの場合も対象にしない |
+| 対象の中に `working` のペインがある | 何も閉じず、何も記録せずに `working`（4）で止め、`sessions[]` にどれかを返す。状態を出さないプログラムは作業中とみなさない |
+| 実行しているペイン自身が対象 | `own_pane`（2）で止める（閉じると自分も終わるため） |
+| `task done --close` | タブを閉じ、全セッションのロックが外れるのを最大 10 秒待ってから `cos task done`。外れなければ記録せずに `still_running`（4）。稼働中のセッションのペインがこの画面になければ、何も閉じずに `not_in_window`（4）。タブがなければ記録だけする。worktree とブランチは残す |
+| `worker close` | そのセッションのペインを閉じる。リードは対象外（2）。終わったワーカーが残したシェルは、タスクのタブにあるときだけ閉じる。ペインがもうなければ `closed: false`（0） |
+| `task clean` | `cos task clean --json` の計画に `blocked_by` があれば理由を出して `blocked`（4）。なければ確認し、タブを閉じてから `cos task clean --yes`。端末では `[y/N]` を尋ね、端末でないところと `--json` では `--yes` がなければ計画と確認の文だけを返す（`state: "planned"`）。タブを閉じたあとでコアが失敗したら、そのエラーと閉じたタブ（`steps`）を返す |
+| スペースの最後のタブを閉じる | Herdr App がスペースも閉じる |
+
+### 手で閉じたタブ
+
+Mod の見張りを置くと、タスクのタブを手で閉じたときに完了と記録します（`cos task done --closed-by tab`）。確認は出さず、作業中でも記録し、通知だけを出します。`status` には「手で閉じて完了」と出て、`task resume` かダイアログの「タスクを再開する」で同じ会話に戻れます。
+
+| 起きたこと | 記録 |
+| --- | --- |
+| タスクのタブだけが消え、スペースは残っている | 完了（`closed_by: tab`） |
+| `task done --close`・`task clean`・`worker close` が閉じた | 見張りは何も記録しない（閉じる前に端末ごとの印を `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/closing/` に置く。1 日で消える） |
+| リードだけが終わった・ペインだけ閉じた（タブは残っている） | 記録しない（リードが途中なら中断） |
+| スペースごと消えた（最後のタブを閉じたときを含む）・Herdr App の終了・再起動・hc の停止・見張りが動いていない間 | 記録しない（中断） |
+
+見張りは、タブの一覧が変わるたびに前の一覧と比べ、2 秒後にもスペースが残っているかを確かめてから `herdr-cos task tab-closed` を呼びます。どのタスクのタブかは、タブの中にあった端末の番号と `task.json` のセッションの `host_env.HC_TERMINAL_ID` で決めます（タブ名は使いません）。端末が閉じられて終わったか（`hc get` の `reason: killed`）も確かめます。
 
 ## ワーカーのペインと状態の一覧
 
@@ -56,14 +93,14 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 | 呼び出し元のペインがタスクのタブにない | タスク名のタブ（またはそのタスクのセッションのペインがあるタブ）でなければ `not_task_tab`（2）で止め、何も開かない（オーケストレーターのタブを分割しない） |
 | 同じ役割のセッションが稼働中 | 新しく作らず、記録の `host_env` のペインがあるタブを `tab.select`・`pane.focus` で選ぶ |
 | `--new` | 同じ役割が稼働中でも、番号付きの役割（`impl-2` から、タスクで使っていない番号）で新しく起動する。候補は `impl` の定義を使う |
-| `--prompt-file <file>` | 最初の指示に足す内容。絶対パスにして `cos task start --prompt-file` へそのまま渡す |
+| `--prompt-file <file>` | ワーカーの担当の依頼。コアが最初の指示に入れ、`briefs/<セッション>-<役割>.md` に控える。絶対パスにして `cos task start --prompt-file` へそのまま渡す |
 | `--retry-of <sN>` | `routing.toml` で `sN` の次の候補を選び、`cos task start --retry-of <sN>` へそのまま渡す。`--role` を省くと `sN` の役割 |
 | 起動の前 | `cos task start … --print --json` でコアに確かめ、失敗ならペインを作らずコアの終了コードを返す |
 | 起動 | `pane.split {pane, direction: "right", argv}`。argv は `cos task start <task> --project <slug> --role <役割> --agent <a> [--model] [--effort] [--parent]` を `/bin/zsh -lic` で包んだもの（`tab.new` と同じ包み方。向きは実機では効かない） |
 | ペインの名前 | `pane.rename` で `<役割>:<エージェント>`。同じタブに同名があれば `<役割>-2:<エージェント>`。`herdr-app ls` には `pane.rename` の名前が出ない（`name` は hc の端末名で、コロンを使えない）ので、同じ名前を端末のラベル `cos.pane` にも付け、`status` と名前の重なりの判定はそこから読む。`task resume` で起動したリードのペインも `lead:<エージェント>` と名付ける（止まった旧リードのペインは閉じない） |
 | セッション ID | 最大 5 秒 `cos task show` を読み、新しいセッションを結果の `session` に入れる（間に合わなければ `null`） |
-| `status` | `cos task list` の planned・active・waiting のタスク（legacy を除く）と、active・waiting の `cos task show` のセッションを、`host_env` の `HERDR_PANE_ID`（なければ `HC_TERMINAL_ID`）で `herdr-app ls` のペインと突き合わせる。Herdr App を読めなければ `host: null` でコアの記録だけ |
-| `task done` | `cos task done` を呼び、リードのペインのタブ（なければタスク名のタブ）を示す。タブは閉じず、閉じるかはオーナーに確認する（結果の `close.step` が `tab.close`） |
+| `status` | `cos task list` の planned・active・waiting のタスク（legacy を除く）と、active・waiting の `cos task show` のセッションを、`host_env` の `HERDR_PANE_ID`（なければ `HC_TERMINAL_ID`）で `herdr-app ls` のペインと突き合わせる。Herdr App を読めなければ `host: null` でコアの記録だけ。リードが中断していれば「中断（再開できます）」、手で閉じて完了になったタスクは片付けるまで「手で閉じて完了」と出す |
+| `task done` | `cos task done` を呼び、リードのペインのタブ（なければタスク名のタブ）を示す。タブは閉じず、閉じるかはオーナーに確認する（結果の `close.step` が `tab.close`）。閉じるところまで任せるなら `--close` |
 
 ## ワーカーのエージェントの決め方（routing.toml）
 
@@ -113,13 +150,21 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
    herdr-app check ~/.config/herdr-app/mods/herdr-cos
    ```
 
-5. `cos status` を実行し、一覧に `cos-herdr-app` が出て、末尾の「足りないもの」が「なし」であることを確かめる。
+5. 手で閉じたタブを完了と記録したければ、見張りをレイアウトに置く（任意）。使っている個人用レイアウト `~/.config/herdr-app/layouts/<名前>.json` のいちばん外側の要素に、次の 1 項目を足します（`floating` がすでにあれば配列に加える）。何も描かない浮きブロックなので、ほかの要素の大きさや並びは変わりません。同梱のレイアウト（`main` など）は起動のたびに戻るので、`herdr-app do layout.clone '{"name":"main","as":"my-main"}'` で写してから足します。レイアウトを切り替えて使うなら、それぞれに足します。外すときはこの項目を消します。
+
+   ```json
+   "floating": [
+     { "id": "cos-watch", "content": { "mod": "herdr-cos", "props": { "role": "watch" } }, "edge": "bottom", "align": "end" }
+   ]
+   ```
+
+6. `cos status` を実行し、一覧に `cos-herdr-app` が出て、末尾の「足りないもの」が「なし」であることを確かめる。
 
    ```sh
    cos status
    ```
 
-6. 使うエージェントごとに通常セッションの入口フックと cos-memory MCP の状態を確かめる（`<agent>` は `claude`・`codex`・`pi`）。未設定なら `cos hook install <agent>` で入れます。
+7. 使うエージェントごとに通常セッションの入口フックと cos-memory MCP の状態を確かめる（`<agent>` は `claude`・`codex`・`pi`）。未設定なら `cos hook install <agent>` で入れます。
 
    ```sh
    cos hook status <agent>
