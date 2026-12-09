@@ -1,6 +1,8 @@
-# herdr-app-cos
+# cos-herdr-app
 
-COS（chief-of-staff の `cos`）のプロジェクトを Herdr App のスペース、タスクをタブとして開く連携層です。CLI `bin/herdr-cos`（Node）と、それを呼ぶ Mod でできています。プロジェクト・タスク・ロック・記録はコアの `cos` が持ち、ここではスペースとタブを探すか作り、その中で `cos` を起動するだけです。コアとの JSON 契約は [docs/cos-json-contract.md](../docs/cos-json-contract.md) にあります。
+COS（chief-of-staff の `cos`）と Herdr App をつなぐリポジトリです。COS のプロジェクトを Herdr App のスペース、タスクをタブとして開く連携層です。CLI `bin/herdr-cos`（Node）と、それを呼ぶ Mod でできています。プロジェクト・タスク・ロック・記録はコアの `cos` が持ち、ここではスペースとタブを探すか作り、その中で `cos` を起動するだけです。コアとの JSON 契約は [docs/cos-json-contract.md](docs/cos-json-contract.md) にあります。
+
+動かすには chief-of-staff の `cos`（`cos project`・`cos task` を持つ版）と Herdr App（`herdr-app`）が必要です。COS 本体の仕様と開発は chief-of-staff、ほかの Herdr 用 Mod とプラグインは herdr-plugins にあります。
 
 ## 使い方
 
@@ -36,8 +38,9 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 ## インストール
 
 ```sh
-ln -s "$PWD/herdr-app-cos" ~/.config/herdr-app/mods/herdr-cos
-ln -s "$PWD/herdr-app-cos/bin/herdr-cos" ~/.local/bin/herdr-cos   # 端末から使う場合
+# このリポジトリの直下で
+ln -s "$PWD" ~/.config/herdr-app/mods/herdr-cos
+ln -s "$PWD/bin/herdr-cos" ~/.local/bin/herdr-cos   # 端末から使う場合
 herdr-app check ~/.config/herdr-app/mods/herdr-cos
 ```
 
@@ -46,7 +49,8 @@ Mod は `mods/herdr-cos/bin/herdr-cos` を node で実行するので、Mod の�
 ## 開発
 
 ```sh
-node --test herdr-app-cos/tests
+node --test tests
+herdr-app check .
 ```
 
 テストはコアと Herdr App を置き換えて確かめます。`tests/fakes.mjs` が関数として、`tests/stubs/cos`・`tests/stubs/herdr-app` が実行ファイルとして代わりを務めます。
