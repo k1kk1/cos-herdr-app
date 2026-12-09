@@ -106,9 +106,11 @@ Mod の見張り（`herdr-cos setup` がレイアウトに置く）は、タス�
 | `status` | `cos task list` の planned・active・waiting のタスク（legacy を除く）と、active・waiting の `cos task show` のセッションを、`host_env` の `HERDR_PANE_ID`（なければ `HC_TERMINAL_ID`）で `herdr-app ls` のペインと突き合わせる。Herdr App を読めなければ `host: null` でコアの記録だけ。リードが中断していれば「中断（再開できます）」、手で閉じて完了になったタスクは片付けるまで「手で閉じて完了」と出す |
 | `task done` | `cos task done` を呼び、リードのペインのタブ（なければタスク名のタブ）を示す。タブは閉じず、閉じるかはオーナーに確認する（結果の `close.step` が `tab.close`）。閉じるところまで任せるなら `--close` |
 
-## ワーカーのエージェントの決め方（routing.toml）
+## エージェントの決め方（routing.toml）
 
 利用者の定義は `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml` に置きます。原本例は [config.example/routing.toml](config.example/routing.toml) で、写してから値を自分の端末に合わせます。読めるのは表・文字列・文字列の配列・整数だけです（外部パッケージを使わない限った読み込み）。
+
+新しいリード（`task new`・`task open`）は `[roles.lead]` の先頭の候補で起動します。`routing.toml` か `[roles.lead]` がなければ `cos` の既定のエージェントです。再開（`task resume`）のエージェントはコアが前のセッションから決めます。ワーカー（`worker start`）は次のとおりです。
 
 | 場面 | 動き |
 | --- | --- |

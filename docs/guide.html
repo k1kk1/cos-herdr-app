@@ -303,14 +303,14 @@ cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --m
       <pre class="code-block"><code>herdr-cos task new fix-login --project chief-of-staff --brief brief.md --json
  ├─ cos task new fix-login … --json   → status: planned
  └─ herdr-app do tab.new {name: &quot;fix-login&quot;,
-        argv: cos task start fix-login --role lead --guide-file skill/lead.md}
+        argv: cos task start fix-login --role lead --agent claude --guide-file skill/lead.md}
       └─ リードのロック → sessions に s1 → status: active</code></pre>
       <ul class="note uc-notes"><li>タスク ID が既にある：<code>conflict</code>（4）で何も開かない</li><li>同じ引数の再実行：<code>created: false</code> で既存を返す</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを作る のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>委任の前に Goal・Context・Constraints・Done when を整理（オーケストレーターが読む）</td><td><code>~/COS/AGENTS.md</code></td></tr>
         <tr><td>リードの手順（起動時に最初の指示へ入る）</td><td><code>skill/lead.md</code></td></tr>
-        <tr><td>リードのエージェント：<code>[projects.&lt;slug&gt;] agent</code> &gt; <code>[default] agent</code></td><td><code>~/.cos/config.toml</code></td></tr>
+        <tr><td>リードのエージェント：<code>[roles.lead]</code> の先頭の候補（なければ <code>~/.cos/config.toml</code> の既定）</td><td><code>routing.toml</code></td></tr>
         <tr><td>リードに読ませないもの：作業フォルダより上の <code>AGENTS.md</code>・<code>CLAUDE.md</code> など</td><td><code>cos task start</code>（コア）</td></tr>
         <tr><td>タスクのセッションの決まり（任意）</td><td><code>~/COS/AGENTS.task.md</code>・<code>~/COS/projects/&lt;slug&gt;/AGENTS.task.md</code></td></tr>
       </tbody></table></div>
@@ -731,7 +731,7 @@ repos/chief-of-staff/         残る（cos が作ったブランチ task/fix-log
     <tr><td>同じ ID は作らない worktree の元は <code>repos/</code> だけ</td><td><code>cos task new</code></td><td>コマンドが強制</td></tr>
     <tr><th scope="rowgroup" rowspan="3">リードの起動</th><td rowspan="3">オーケストレーター</td><td rowspan="3"><code>herdr-cos task new・task open</code></td><td>リードは 1 タスクに 1 つ 作業場所のルールを外す</td><td><code>cos task start</code></td><td>コマンドが強制</td></tr>
     <tr><td>リードの進め方</td><td><code>skill/lead.md</code></td><td>最初の指示</td></tr>
-    <tr><td>リードのエージェント</td><td><code>~/.cos/config.toml</code></td><td>コマンドが強制</td></tr>
+    <tr><td>リードのエージェント</td><td><code>routing.toml</code></td><td>コマンドが強制</td></tr>
     <tr><th scope="rowgroup" rowspan="3">ワーカーの起動とエージェントの選択</th><td rowspan="3">リード</td><td rowspan="3"><code>herdr-cos worker start --role</code></td><td>ワーカーを使うか 何を任せるか</td><td><code>skill/lead.md</code></td><td>最初の指示</td></tr>
     <tr><td>役割ごとの候補・<code>differ_from</code>・<code>max_chain</code></td><td><code>routing.toml</code></td><td>コマンドが強制</td></tr>
     <tr><td>タスクのタブ以外では分割しない 同じ役割を重ねない</td><td><code>herdr-cos worker start</code></td><td>コマンドが強制</td></tr>
@@ -766,7 +766,7 @@ repos/chief-of-staff/         残る（cos が作ったブランチ task/fix-log
     <tr><th scope="row"><code>~/COS/AGENTS.md</code> の「Herdr App での委任」</th><td>すべてのオーケストレーター（Herdr App の端末のとき）</td><td><code>herdr-cos --skill --role orchestrator</code> に従う <code>herdr-cos setup</code> が目印の間だけを書く</td></tr>
     <tr><th scope="row"><code>~/COS/projects/&lt;slug&gt;/AGENTS.md</code></th><td>そのプロジェクトのオーケストレーター</td><td>案件固有の運用・承認・検証</td></tr>
     <tr><th scope="row"><code>~/COS/AGENTS.task.md</code>・<code>~/COS/projects/&lt;slug&gt;/AGENTS.task.md</code></th><td>タスクのセッション（リード・ワーカー）が最初の指示で読む</td><td>タスクのセッションにも当てたい決まり（任意 中身は利用者が決める）</td></tr>
-    <tr><th scope="row"><code>${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml</code></th><td><code>herdr-cos worker start</code>・<code>herdr-cos routing --json</code></td><td><code>[models]</code>・<code>[roles]</code>・<code>[fallback]</code></td></tr>
+    <tr><th scope="row"><code>${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml</code></th><td><code>herdr-cos task new</code>・<code>task open</code>（リード）・<code>worker start</code>・<code>routing --json</code></td><td><code>[models]</code>・<code>[roles]</code>・<code>[fallback]</code></td></tr>
     <tr><th scope="row"><code>skill/orchestrator.md</code>・<code>lead.md</code>・<code>worker.md</code></th><td><code>herdr-cos</code> が起動したセッションの最初の指示 <code>herdr-cos --skill --role &lt;役割&gt;</code> で表示</td><td>役割ごとの手順としないこと</td></tr>
     <tr><th scope="row"><code>${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md</code></th><td>どの役割の手順にも続けて入る</td><td>利用者が足す委任の決まり（任意）</td></tr>
     <tr><th scope="row"><code>~/.cos/config.toml</code></th><td><code>cos start</code>・<code>cos task start</code></td><td>ホストなしで起動するときの既定のエージェント・学習と要約の実行役</td></tr>

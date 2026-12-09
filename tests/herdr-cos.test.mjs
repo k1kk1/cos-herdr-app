@@ -263,6 +263,21 @@ describe("commands against stubbed core and window", () => {
     assert.equal(out.lead, "started");
   });
 
+  it("starts a new lead with the first [roles.lead] candidate, else the core's default", async () => {
+    const lead = async (toml) => {
+      const f = makeFakes({ core: (a) => (a[0] === "task" ? taskReply(a[2], "cos") : projectReply("cos")) });
+      const { readFile } = f.deps;
+      f.deps.readFile = async (p) => (p.endsWith("/routing.toml") ? toml : readFile(p));
+      await taskNew(f.deps, "fix-a", { project: "cos" });
+      const argv = JSON.parse(f.creating()[0][2]).argv;
+      return argv.slice(argv.indexOf("lead") + 1, argv.indexOf("--guide-file"));
+    };
+    const models = '[models.x]\nagent = "claude"\nmodel = "m"\n[models.y]\nagent = "codex"\n';
+    assert.deepEqual(await lead(`schema = 1\n${models}[roles.lead]\ncandidates = ["x", "y"]\n`), ["--agent", "claude", "--model", "m"]);
+    assert.deepEqual(await lead(`schema = 1\n${models}[roles.impl]\ncandidates = ["y"]\n`), []);
+    assert.deepEqual(await lead(null), []);
+  });
+
   it("project new uses the project the core returns without a second lookup", async () => {
     const f = makeFakes({ core: { "project new": { ...projectReply("cos"), created: true } } });
     const out = await projectNew(f.deps, "cos", { name: "COS", memory: true });
