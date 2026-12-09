@@ -1,9 +1,6 @@
 # Herdr App での COS 利用
 
-> **位置づけ**：Herdr App（`herdr-app`・`hc`）で `cos` を使うときの構成と手順（2026-12-09 オーナー承認の設計に基づく）
-> 実装の状態：コアは `cos project new|list|show`・`cos task new|list|show|start|resume|update|done`（役割つきセッション・セッションのロック・ルールの除外・会話 ID）を実装済み 連携層 `herdr-cos` は `project new|open`・`task new|open|resume|done`・`worker start`・`status`・`routing`・`config check`・`--skill` とコマンドパレットのダイアログを実装済み
-> 予定：`--focus`（画面を切り替えずに開く）・止まったタブへの `hc send` での入れ直し・`herdr-cos setup`・`task clean` の連携
-> 確認の範囲：段 0 の実機検証（`pane.split` の返り値・エージェントの認識・ルールの除外・会話 ID）まで Phase 2 の連携層をまとめて動かす実機の通し確認は未実施
+> **位置づけ**：Herdr App（`herdr-app`・`hc`）で `cos` を使うときの構成と手順
 
 **Herdr App の画面操作は cos-herdr-app の連携層 `herdr-cos` が行い プロジェクト・タスク・起動・記録は chief-of-staff の `cos`（コア）が行う**
 
@@ -47,7 +44,7 @@
 - タブとペインの `argv` は常に `cos` コマンドにする（ロック・作業フォルダ・記録・ルールの除外をコアが担う）
 - ペインの作業フォルダはコアが決める（`pane.split` に `folder` 引数がないため `cos task start` が移る）
 - `pane.split` は argv をそのまま実行するので 連携層が `/bin/zsh -lic '"$@"; exec "$0" -li'` で包む（`tab.new` と同じ包み方 ログインシェルの PATH がないとフックが動かない） 向きの指定は実機では効かず Herdr App のレイアウトが決める
-- リードもワーカーも hc の親子にはならない（段 0 の H2）ので `hc wait --children` は使えない 待ち合わせは `worker start --json` の `placement.terminal` を `hc wait <端末>` で端末ごとに待ち 戻ったら `herdr-cos status` で `running`・`live.state` を確かめる 連絡は端末を指定した `hc send` で行う
+- リードもワーカーも hc の親子にはならないので `hc wait --children` は使えない 待ち合わせは `worker start --json` の `placement.terminal` を `hc wait <端末>` で端末ごとに待ち 戻ったら `herdr-cos status` で `running`・`live.state` を確かめる 連絡は端末を指定した `hc send` で行う
 - 孫ワーカーの起動はタスクの依頼に書かれたときだけ行う
 
 ### 命名
@@ -85,7 +82,6 @@
 | `herdr-cos task done <task>` | `cos task done --json` | タスクのタブを示すだけ（閉じるかはオーナーに確認する 自動で閉じない） |
 | `herdr-cos routing`・`config check`・`--skill` | `config check` だけ `cos start --global --agent <a> --print --json` | なし（`routing.toml` と委任の手順を読む） |
 
-予定（未実装）：`--focus`（`tab.new`・`space.new` の `focus: false` で画面を切り替えずに開く）・止まったタブのシェルへ `hc send` で `cos task resume` を入れ直す・`herdr-cos setup`（導入の一括確認）・`herdr-cos task clean`（`cos task clean` の計画をダイアログで承認）
 
 - コアが失敗したら連携層は何も開かない
 - 連携層はコアの判断（ロック・競合・削除可否）を上書きしない
@@ -99,7 +95,7 @@
 3. ワーカーが動く：リードが `herdr-cos worker start --role impl` などを実行し タブ内のペイン `impl:codex` でワーカーが動く ワーカーは `cos task update --progress`・`--report` で進み具合と返却を記録する
 4. 結果を確かめる：オーケストレーターが `herdr-cos status --json` で進み具合と各セッションのペインを見て `report.md` と照合する
 5. 止まったタスクを再開する：`herdr-cos task resume <task>` で同じエージェントの直前の会話を続ける（会話 ID がなければ進み具合のメモと `report.md` を最初の指示に入れて新しく起動する）
-6. 完了する：`herdr-cos task done <task>` で `done` を記録し タブはオーナーが確かめてから閉じる 片付け（`cos task clean`）は端末から行う
+6. 完了する：`herdr-cos task done <task>` で `done` を記録し タブはオーナーが確かめてから閉じる
 
 - 依頼と返却の正本はファイル（`brief.md`・`report.md`）で `task.json` から参照する
 - 連絡は端末を指定した `hc send` を使い コアは連絡を中継しない
@@ -160,7 +156,7 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 
 ## 会話 ID での再開
 
-- コアは起動ごとに会話 ID を記録する（claude・pi は起動前に ID を決めて渡す codex は終了後にセッションログから照合する antigravity は未対応）
+- コアは起動ごとに会話 ID を記録する（claude・pi は起動前に ID を決めて渡す codex は終了後にセッションログから照合する antigravity は記録しない）
 - `cos task resume` は同じ役割の直前のセッションが同じエージェントで会話 ID を持っていれば その会話を続ける（claude `--resume`・pi `--session-id`・codex `codex resume`）
 - 続けられないときは新しく起動し 最初の指示に再開であること・前のセッション ID・`progress.note`・`report.md` の内容を入れる
 - 会話 ID があってもエージェントの保存先に会話がなければ 新しい会話で起動し `warnings[]` に `conversation_missing` を出す（端末にも 1 行）
@@ -182,14 +178,6 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 | 判断待ち | `gate-create` | なし | コアの `status: waiting` |
 | 二重起動 | なし | なし（名前の一意性のみ） | コアのロック |
 
-- Orca との併用は続ける Orca 用の連携層は作らず 利用者の補助（`~/COS/local/`）とルールで扱う
-- Orca でも `cos task` を `--no-worktree` と記録だけで使える（`--no-worktree` は Phase 1 外部 worktree の記録は Phase 3）
-- TUI の `herdr` の連携層は作らない（未対応）
-
-## 未検証事項
-
-段 0 と段 7 の通し確認（claude で リードのペインからの `worker start`・`status` の名前・`hc wait`・`task resume` の会話の継続・ルールの除外・二重起動）以外で 確かめること
-
-- `herdr-cos task resume` で codex・pi の会話が続くか（pi はモデルが前の会話を覚えているか）
-- Herdr App でタブを閉じたセッションは `running: false` になるが `ended_at` は `null` のまま残る これを記録で閉じるか
-- Herdr App 内で起動したエージェントのログ取込と hook・MCP の動作
+- Orca 用の連携層はなく Orca では利用者の補助（`~/COS/local/`）とルールで扱う
+- Orca でも `cos task` を `--no-worktree` と記録だけで使える
+- TUI の `herdr` は扱わない

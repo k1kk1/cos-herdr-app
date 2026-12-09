@@ -47,8 +47,6 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 
 タスクのセッション（リード・ワーカー）は、作業フォルダより上にある作業場所の `AGENTS.md` などを読まずに起動します。外すのはコアの `cos task start|resume` で、連携層は何もしません（claude は `claudeMdExcludes`、pi は同梱の拡張、codex・antigravity は元から読まない）。タスクのセッションにも当てたい決まりは作業場所の `AGENTS.task.md` に置きます。
 
-まだ作っていないもの：`--focus`（画面を切り替えずに開く）、止まったタブのシェルへ `hc send` で入れ直す動き、`herdr-cos setup`、`task clean` の連携。
-
 ## ワーカーのペインと状態の一覧
 
 | 場面 | 動き |
