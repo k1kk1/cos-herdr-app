@@ -11,6 +11,9 @@ herdr-cos project open <slug>                 # スペース <slug> とタブ or
 herdr-cos project new <slug> [--root <path> | --clone <url>] [--name <名前>] [--memory]
 herdr-cos task open <task> [--project <slug>] # タブ <task> で cos task start <task> --role lead
 herdr-cos task new [<task>] --project <slug> [--title <題名>] [--repo <name>]... [--base <ref>] [--brief <file>]
+herdr-cos routing [--role <役割>]             # routing.toml の役割ごとの候補（agent・model・effort）
+herdr-cos config check                        # routing.toml を検査（問題があれば終了コード 2）
+herdr-cos --skill                             # 委任の手順 skill/SKILL.md と利用者の delegation.md
 ```
 
 `--json` を付けると結果を 1 つの JSON で出します。オーケストレーターやリードは端末からこの CLI を使い、オーナーはコマンドパレットの「COS: プロジェクト・タスクを開く／作る…」から開くダイアログで 4 つの操作を選びます。
@@ -34,6 +37,23 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 | コアが失敗 | Herdr App には何もしない。コアの終了コードを返す |
 
 全体用タスク（`--global`）は Phase 1 では扱いません。
+
+## ワーカーのエージェントの決め方（routing.toml）
+
+利用者の定義は `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml` に置きます。原本例は [config.example/routing.toml](config.example/routing.toml) で、写してから値を自分の端末に合わせます。読めるのは表・文字列・文字列の配列・整数だけです（外部パッケージを使わない限った読み込み）。
+
+| 場面 | 動き |
+| --- | --- |
+| `--agent` を付けた | それを使う（`routing.toml` は読まない） |
+| `--agent` なし | `[roles.<役割>]` の `candidates` を先頭から使う。`impl-2` のような番号付きの役割は `impl` の定義を使う |
+| `differ_from` がある | そのタスクで `differ_from` の役割（番号付きを含む）のセッションが使ったエージェントの候補を飛ばす |
+| `--retry-of <sN>` | 止まったセッション `sN` のエージェントより後ろの候補から、同じ再試行の連鎖（`retry_of` をたどる）で使っていないエージェントを選ぶ。役割を省くと `sN` の役割 |
+| 連鎖が `[fallback] max_chain` に達した | `retry_limit`（4）で止まる |
+| 候補が残っていない | `no_candidate`（4）で止まる |
+| `routing.toml` がない | `--agent` を求めて `no_routing`（2）。`herdr-cos routing` は `source: null` の空の結果を返す |
+| 知らない役割・ない呼称の参照など誤りがある | `unknown_role`・`config`（2）。全部の問題は `herdr-cos config check` で見る |
+
+`config check` は、エージェントを `cos` が起動できるかを `cos start --global --agent <a> --print --json` でコアに 1 つずつ問い合わせます。コアに聞けないとき（`cos` がない・`config.toml` がないなど）は `claude`・`codex`・`pi`・`antigravity` の固定の一覧で判断し、結果の `agents[].checked_by` に `fixed_list` と出します。
 
 ## セットアップ
 
