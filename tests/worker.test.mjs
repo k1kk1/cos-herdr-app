@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { errorResult } from "../lib/herdr-cos.js";
+import { errorResult, taskResume } from "../lib/herdr-cos.js";
 import { status, statusSummary } from "../lib/status.js";
 import { taskDone, workerStart, workerSummary } from "../lib/worker.js";
-import { errorReply, makeFakes, taskReply } from "./fakes.mjs";
+import { errorReply, makeFakes, projectReply, taskReply } from "./fakes.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROUTING = readFileSync(join(here, "..", "config.example", "routing.toml"), "utf8");
@@ -153,5 +153,55 @@ describe("task done", () => {
     assert.equal(out.close.closed, false);
     assert.deepEqual(out.close.step, { command: "tab.close", args: { id: "tbT" } });
     assert.equal(fakes.calls.herdr.filter((c) => c[0] === "do").length, 0);
+  });
+});
+
+describe("task resume", () => {
+  const launch = { schema: "cos.launch-plan/1", ok: true, argv: [], resume: { from: "s1", conversation: true }, record: { id: "s2", agent: "claude" } };
+  const stopped = { id: "s1", role: "lead", agent: "claude", running: false, conversation_id: "c1" };
+  const core = (taskExtra) => ({
+    "task show": taskReply("t1", "demo", { status: "active", sessions: [stopped], ...taskExtra }),
+    "project show": projectReply("demo"),
+    "task resume": launch,
+  });
+
+  it("makes the task tab with cos task resume when there is none, and splits a stopped tab", async () => {
+    const spaces = window();
+    spaces[0].tabs = [];
+    const f = makeFakes({ spaces, core: core() });
+    const first = await taskResume(f.deps, "t1", { project: "demo" });
+    assert.equal(first.lead, "resumed");
+    assert.deepEqual(first.resume, { from: "s1", conversation: true, agent: "claude" });
+    assert.deepEqual(f.calls.cos[2], ["task", "resume", "t1", "--project", "demo", "--role", "lead", "--print", "--json"]);
+    const tabNew = f.calls.herdr.find((c) => c[1] === "tab.new");
+    assert.deepEqual(JSON.parse(tabNew[2]).argv, ["cos", "task", "resume", "t1", "--project", "demo", "--role", "lead"]);
+
+    // The tab now exists with a stopped lead: resume runs in a new pane of that tab.
+    f.state.spaces[0].tabs[0].terminals[0].pane = "pOld";
+    const second = await taskResume(f.deps, "t1", { project: "demo" });
+    assert.equal(second.tab.created, false);
+    assert.equal(second.lead, "resumed");
+    const split = JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]);
+    assert.equal(split.pane, "pOld");
+    assert.deepEqual(split.argv.slice(4), ["cos", "task", "resume", "t1", "--project", "demo", "--role", "lead"]);
+    assert.equal(f.creating().length, 1);
+  });
+
+  it("only selects the tab while the lead runs", async () => {
+    const lead = { id: "s1", role: "lead", running: true, pid: 77 };
+    const f = makeFakes({ spaces: window(), core: core({ sessions: [lead], lead: { running: true, pid: 77 } }), pids: { tL: 77 } });
+    const out = await taskResume(f.deps, "t1", { project: "demo" });
+    assert.equal(out.lead, "running");
+    assert.equal(out.resume, null);
+    assert.deepEqual(out.steps.map((s) => s.command), ["space.select", "tab.select"]);
+    assert.equal(f.calls.cos.some((c) => c[1] === "resume"), false);
+  });
+
+  it("opens nothing when the core refuses the resume", async () => {
+    const f = makeFakes({ spaces: window(), core: { ...core(), "task resume": errorReply("usage", 2, "done task") } });
+    let err;
+    await taskResume(f.deps, "t1", { project: "demo" }).catch((e) => (err = errorResult(e)));
+    assert.equal(err.exit, 2);
+    assert.equal(f.calls.herdr.filter((c) => c[0] === "do").length, 0);
   });
 });
