@@ -9,6 +9,9 @@
  */
 import { guessProjectSlug } from "./mod-logic.js";
 
+/** How often the window is read (in-memory data, no process starts). */
+export const WATCH_MS = 1000;
+
 /** A space being closed may lose its tabs one by one; wait this long, then look again. */
 export const SETTLE_MS = 2000;
 

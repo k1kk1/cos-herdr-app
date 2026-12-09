@@ -34,7 +34,7 @@ import {
   runCli,
   successNotice,
 } from "./mod-logic.js";
-import { SETTLE_MS, closedTabs, readTabs, tabClosedArgs } from "./mod-watch.js";
+import { SETTLE_MS, WATCH_MS, closedTabs, readTabs, tabClosedArgs } from "./mod-watch.js";
 
 const LAST_OP_KEY = "herdr-cos.lastOp";
 const FIELD_ORDER = ["name", "project", "title"];
@@ -51,18 +51,17 @@ export default class Cos extends View {
     this.watching = (initial ?? props())?.role === "watch";
     this.tabs = null;
     if (!this.watching) this.initDialog(cx);
+    // Not from render: Herdr App does not render while its window is hidden, but timers run.
+    else if (!checking()) cx.timer.every(WATCH_MS, (cx) => this.watch(cx));
   }
 
   render(cx) {
-    if (!this.watching) return this.renderDialog(cx);
-    this.watch(cx);
-    return div();
+    return this.watching ? div() : this.renderDialog(cx);
   }
 
-  /** Runs on every change of the window's spaces, tabs and panes. */
+  /** Compares the window's spaces, tabs and panes with the last reading. */
   watch(cx) {
-    const now = live(); // also read during a check, so render follows them
-    if (checking()) return;
+    const now = live();
     const before = this.tabs;
     this.tabs = readTabs(now, before);
     for (const tab of closedTabs(before, now)) {
