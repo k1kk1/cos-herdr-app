@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cos と Herdr App</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #1f3040; --muted: #536477; --accent: #a73e23; --accent-soft: #fbede6;
+  --blue: #325c7e; --blue-soft: #edf3f8; --line: #d9e1e7; --paper: #ffffff; --ground: #f3f5f7;
+  --rail: #192e40; --code-bg: #192e40; --code-ink: #edf3f7;
+  --new: #c0582f; --stop: #8c99a5; --ok: #2f6b4f; --ok-soft: #e7f2ec; --scr-bg: #fbfcfd; --scr-side: #eef2f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ink: #e3eaf0; --muted: #a9b7c4; --accent: #f0a07f; --accent-soft: #3a2a24;
+    --blue: #8fb8da; --blue-soft: #1f2c38; --line: #34414d; --paper: #141b22; --ground: #0e1318;
+    --rail: #0b1117; --code-bg: #0b1117;
+    --new: #f0a07f; --stop: #6d7a86; --ok: #8fd0ae; --ok-soft: #1b2c24; --scr-bg: #1a232c; --scr-side: #202b35;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e3eaf0; --muted: #a9b7c4; --accent: #f0a07f; --accent-soft: #3a2a24;
+  --blue: #8fb8da; --blue-soft: #1f2c38; --line: #34414d; --paper: #141b22; --ground: #0e1318;
+  --rail: #0b1117; --code-bg: #0b1117;
+  --new: #f0a07f; --stop: #6d7a86; --ok: #8fd0ae; --ok-soft: #1b2c24; --scr-bg: #1a232c; --scr-side: #202b35;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+body { margin: 0; color: var(--ink); background: var(--ground); font: 16px/1.75 system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif; overflow-wrap: anywhere; }
+a { color: var(--blue); text-underline-offset: 4px; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+h1, h2, h3, p, ul, pre { margin: 0; }
+h1 { font-size: clamp(26px, 3vw, 36px); line-height: 1.45; letter-spacing: -.03em; }
+h2 { font-size: 22px; line-height: 1.5; }
+h3 { font-size: 15px; line-height: 1.6; color: var(--muted); margin: 18px 0 6px; }
+ul { padding-left: 1.3em; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 14px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.skip-link { position: fixed; z-index: 50; top: 8px; left: 8px; padding: 10px 16px; background: var(--paper); color: var(--ink); transform: translateY(-200%); }
+.skip-link:focus { transform: none; }
+.sidebar { position: fixed; inset: 0 auto 0 0; width: 212px; padding: 32px 22px; background: var(--rail); color: #fff; display: flex; flex-direction: column; z-index: 20; }
+.brand { display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 750; letter-spacing: .04em; }
+.brand-mark { display: grid; place-items: center; width: 30px; height: 30px; background: #efc2a5; color: #192e40; border-radius: 3px; }
+.sidebar nav { display: grid; gap: 5px; margin-top: 22px; }
+.sidebar nav a { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 7px 10px; margin-left: -10px; text-decoration: none; color: #d6e3eb; border-left: 2px solid transparent; font-size: 14px; }
+.sidebar nav a:hover, .sidebar nav a[aria-current="location"] { color: #fff; border-left-color: #efc2a5; background: #ffffff09; }
+.sidebar nav span { font-size: 12px; color: #9fb6c7; font-family: ui-monospace, monospace; }
+.page { margin-left: 212px; max-width: 1440px; min-height: 100vh; background: var(--paper); padding: 28px clamp(24px, 4vw, 64px) 52px; }
+.masthead { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 24px; }
+.document-id { color: var(--muted); font: 12px/1.7 ui-monospace, monospace; margin-bottom: 8px; }
+.lead { margin-top: 10px; }
+.doc-meta { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 0; margin-top: 12px; list-style: none; font-size: 13px; color: var(--muted); }
+.key { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; color: var(--muted); margin-top: 12px; }
+.section { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); scroll-margin-top: 24px; }
+.section:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+.section-heading { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.section-number { font: 12px/1.5 ui-monospace, monospace; color: var(--accent); }
+.note { color: var(--muted); font-size: 14px; }
+.tag { display: inline-block; font: 600 12px/1.6 ui-monospace, monospace; padding: 1px 7px; border-radius: 3px; border: 1px solid currentColor; white-space: nowrap; }
+.tag-p1 { color: var(--ok); background: var(--ok-soft); }
+.tag-plan { color: var(--new); background: var(--accent-soft); border-style: dashed; }
+.tag-tentative { color: var(--new); border-style: dashed; margin-left: 6px; font-size: 11px; padding: 0 5px; }
+.lg { display: inline-block; padding: 0 6px; margin-right: 4px; border-radius: 3px; font-weight: 700; }
+.lg-new { color: var(--new); border: 1.5px dashed var(--new); }
+.lg-act { border: 2px solid var(--ink); color: var(--ink); background: var(--blue-soft); }
+.lg-stop { color: var(--stop); border: 1px solid var(--stop); }
+.uc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: start; }
+.uc-col > h3:first-child { margin-top: 0; }
+.prompts { list-style: none; padding: 0; display: grid; gap: 6px; }
+.prompts li { padding: 8px 14px; background: var(--blue-soft); border-left: 3px solid var(--blue); border-radius: 0 6px 6px 0; }
+.prompts .who { display: block; font-size: 12px; color: var(--muted); }
+.prompts q { quotes: "「" "」"; }
+.uc-notes { margin-top: 8px; }
+.code-block { background: var(--code-bg); color: var(--code-ink); padding: 14px 16px; border-radius: 3px; font-size: 12.5px; line-height: 1.6; }
+.code-wrap { position: relative; }
+.copy-button { position: absolute; top: 8px; right: 8px; min-height: 30px; padding: 4px 10px; font-size: 12px; color: var(--code-ink); background: #ffffff14; border: 1px solid #ffffff38; border-radius: 3px; opacity: 0; }
+.code-wrap:hover .copy-button, .code-wrap:focus-within .copy-button { opacity: 1; }
+@media (hover: none) { .copy-button { opacity: 1; } }
+.ve-table-region { overflow-x: auto; border: 1px solid var(--line); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px; }
+th, td { padding: 10px 12px; vertical-align: top; text-align: left; border-bottom: 1px solid var(--line); }
+th { background: var(--ground); }
+table.rules td:first-child { width: 58%; }
+.scr-strip { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr); gap: 6px; align-items: center; }
+.scr-strip.three { grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) 18px minmax(0, 1fr); }
+.scr-arrow { text-align: center; color: var(--blue); font-size: 20px; }
+.scr-fig, .mem-fig { margin: 0; }
+.scr-fig figcaption, .mem-fig figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.scr-fig figcaption b { color: var(--ink); }
+.scr, .mem, .arch { width: 100%; height: auto; display: block; }
+.scr text, .mem text, .arch text { font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif; }
+.scr-frame { fill: var(--scr-bg); stroke: var(--line); }
+.scr-side { fill: var(--scr-side); }
+.scr-cap { font-size: 9px; fill: var(--muted); }
+.scr-t { font-size: 10px; fill: var(--ink); }
+.scr-strike { text-decoration: line-through; fill: var(--stop); }
+.scr-rule { stroke: var(--line); }
+.scr-item, .scr-tab, .scr-pane { fill: var(--paper); stroke: var(--line); }
+.is-active { stroke: var(--ink); stroke-width: 2; }
+.scr-item.is-active, .scr-tab.is-active { fill: var(--blue-soft); }
+.is-new { stroke: var(--new); stroke-dasharray: 4 3; stroke-width: 1.6; }
+.is-new.is-active { stroke: var(--new); stroke-width: 2.2; }
+.is-stopped { fill: var(--scr-side); stroke: var(--stop); }
+.is-gone { fill: none; stroke: var(--stop); stroke-dasharray: 2 3; }
+.scr-pn { font-size: 10.5px; font-weight: 700; fill: var(--ink); }
+.scr-cmd { font: 8.5px ui-monospace, monospace; fill: var(--muted); }
+.scr-newmark { font-size: 9px; font-weight: 700; fill: var(--new); }
+.scr-stopmark { font-size: 9px; fill: var(--stop); }
+.mem-box { fill: var(--paper); stroke: var(--line); stroke-width: 1.5; }
+.mem-entry { fill: var(--blue-soft); stroke: var(--blue); stroke-width: 1.5; }
+.mem-store { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 1.5; }
+.mem-h { font-size: 14px; font-weight: 700; fill: var(--ink); }
+.mem-s { font-size: 11.5px; fill: var(--muted); }
+.mem-line { stroke: var(--blue); stroke-width: 1.6; fill: none; }
+.mem-arrowhead { fill: var(--blue); }
+.page-footer { border-top: 1px solid var(--line); margin-top: 32px; padding-top: 18px; color: var(--muted); font-size: 13px; }
+@media (min-width: 1652px) { .page { margin-right: auto; } }
+@media (max-width: 1100px) { .uc-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1050px) {
+  .sidebar { width: 180px; padding-inline: 16px; }
+  .page { margin-left: 180px; padding-inline: 28px; }
+}
+@media (max-width: 900px) {
+  html { scroll-padding-top: 96px; }
+  .sidebar { position: sticky; inset: auto; top: 0; width: 100%; padding: 10px 16px 0; display: block; }
+  .brand-mark { width: 24px; height: 24px; }
+  .sidebar nav { display: flex; gap: 10px; margin-top: 5px; overflow-x: auto; white-space: nowrap; }
+  .sidebar nav a { padding: 7px 2px; min-height: 38px; margin: 0; border-left: 0; border-bottom: 2px solid transparent; }
+  .sidebar nav a:hover, .sidebar nav a[aria-current="location"] { border-bottom-color: #efc2a5; }
+  .sidebar nav span { display: none; }
+  .page { margin: 0; padding: 22px 16px 40px; }
+  .section { scroll-margin-top: 96px; }
+}
+@media (max-width: 640px) {
+  .scr-strip, .scr-strip.three { grid-template-columns: 1fr; }
+  .scr-arrow { transform: rotate(90deg); }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print { .sidebar, .skip-link, .copy-button { display: none; } .page { margin: 0; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<aside class="sidebar" aria-label="目次">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">C</span>COS × HERDR</div>
+  <nav aria-label="ページ内目次"><a href="#overview"><span>00</span>全体の構成</a><a href="#uc-project-new"><span>01</span>プロジェクトを作る</a><a href="#uc-project-open"><span>02</span>プロジェクトを開く</a><a href="#uc-task-new"><span>03</span>タスクを作る</a><a href="#uc-task-open"><span>04</span>タスクを開く</a><a href="#uc-worker"><span>05</span>ワーカー起動</a><a href="#uc-status"><span>06</span>状態の確認</a><a href="#uc-done-clean"><span>07</span>完了と片付け</a><a href="#uc-double"><span>08</span>二重起動防止</a><a href="#uc-memory"><span>09</span>COS Memory</a><a href="#rules"><span>10</span>ルールの置き場所</a></nav>
+</aside>
+<main class="page" id="main">
+<header class="masthead" id="top">
+  <p class="document-id">cos-herdr-app / docs</p>
+  <h1>cos と Herdr App 連携</h1>
+  <p class="lead"><strong>プロジェクトはスペース タスクはタブ ワーカーはタブ内のペイン</strong></p>
+  <ul class="doc-meta">
+    <li>仕様の正本：chief-of-staff の <a href="https://github.com/k1kk1/chief-of-staff/blob/main/docs/orchestrator/cos-project-task-design.md"><code>cos-project-task-design.md</code></a>（コマンドと JSON 契約）・<a href="operation.md"><code>docs/operation.md</code></a>（Herdr App での運用）</li>
+    <li>連携層：このリポジトリ cos-herdr-app（CLI <code>bin/herdr-cos</code> と Mod）</li>
+  </ul>
+  <p class="key"><span class="tag tag-p1">Phase 1 実装済み</span><span class="tag tag-plan">予定 Phase 2</span><span class="tag tag-plan">予定 Phase 3</span><span class="tag tag-tentative">仮</span>まだない置き場所</p>
+  <p class="key">画面の図：<span><span class="lg lg-new">新</span>今回できたもの（破線）</span><span><span class="lg lg-act">選択</span>前面に出たもの（太枠）</span><span><span class="lg lg-stop">終了</span>終了・停止（灰色）</span></p>
+</header>
+
+<section class="section" id="overview" aria-labelledby="overview-t">
+  <div class="section-heading"><span class="section-number">00</span><h2 id="overview-t">全体の構成</h2></div>
+  <p><strong>連携層 <code>herdr-cos</code> はコアの <code>cos … --json</code> が成功したときだけ Herdr App を操作する</strong></p>
+  <ul class="note uc-notes"><li>コアはホストを知らない</li><li>ロック・競合・削除の可否はコアが決め 連携層は上書きしない</li></ul>
+  <figure class="mem-fig" style="margin-top:14px">
+<svg class="arch" viewBox="0 0 760 250" role="img" aria-label="オーナーとオーケストレーターが herdr-cos を呼び herdr-cos はコアの cos --json を呼んでから Herdr App を操作する">
+  <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mem-arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="mem-box" x="10" y="20" width="150" height="70" rx="6"/>
+  <text class="mem-h" x="22" y="44">オーナー</text>
+  <text class="mem-s" x="22" y="64">パレット 1 項目</text>
+  <text class="mem-s" x="22" y="80">ダイアログに 4 操作</text>
+  <rect class="mem-box" x="10" y="140" width="150" height="80" rx="6"/>
+  <text class="mem-h" x="22" y="164">オーケストレーター</text>
+  <text class="mem-s" x="22" y="184">リード</text>
+  <text class="mem-s" x="22" y="202">（端末から呼ぶ）</text>
+
+  <rect class="mem-entry" x="220" y="70" width="190" height="110" rx="6"/>
+  <text class="mem-h" x="232" y="94">連携層 herdr-cos</text>
+  <text class="mem-s" x="232" y="114">cos-herdr-app</text>
+  <text class="mem-s" x="232" y="134">スペース・タブ・ペイン</text>
+  <text class="mem-s" x="232" y="152">命名・routing.toml</text>
+  <text class="mem-s" x="232" y="170">ライブ状態の突き合わせ</text>
+
+  <rect class="mem-store" x="480" y="14" width="270" height="100" rx="6"/>
+  <text class="mem-h" x="492" y="38">コア cos（chief-of-staff）</text>
+  <text class="mem-s" x="492" y="58">cos project・cos task・cos start</text>
+  <text class="mem-s" x="492" y="76">作業場所・task.json・worktree</text>
+  <text class="mem-s" x="492" y="94">ロック・起動・記録（ホストを知らない）</text>
+
+  <rect class="mem-box" x="480" y="140" width="270" height="90" rx="6"/>
+  <text class="mem-h" x="492" y="164">Herdr App</text>
+  <text class="mem-s" x="492" y="184">herdr-app do space.new / tab.new</text>
+  <text class="mem-s" x="492" y="202">hc run・hc ls・hc get</text>
+  <text class="mem-s" x="492" y="220">argv は常に cos コマンド</text>
+
+  <line class="mem-line" x1="160" y1="55" x2="216" y2="100" marker-end="url(#ah2)"/>
+  <line class="mem-line" x1="160" y1="180" x2="216" y2="150" marker-end="url(#ah2)"/>
+  <line class="mem-line" x1="410" y1="100" x2="476" y2="70" marker-end="url(#ah2)"/>
+  <text class="mem-s" x="414" y="74">① cos … --json</text>
+  <line class="mem-line" x1="410" y1="150" x2="476" y2="180" marker-end="url(#ah2)"/>
+  <text class="mem-s" x="414" y="196">② 画面を操作</text>
+</svg><figcaption>依存は連携層 → コアの一方向</figcaption></figure>
+  <h3>画面との対応と名前</h3>
+  <div class="ve-table-region" tabindex="0" role="region" aria-label="COS と Herdr App の対応表"><table>
+    <thead><tr><th scope="col">COS</th><th scope="col">Herdr App</th><th scope="col">名前</th><th scope="col">中で動くもの</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">プロジェクト</th><td>スペース（folder = <code>~/COS/projects/&lt;slug&gt;</code>）</td><td><code>&lt;slug&gt;</code></td><td>—</td></tr>
+      <tr><th scope="row">オーケストレーター</th><td>スペースの先頭タブ</td><td><code>orchestrator</code></td><td><code>cos start --project &lt;slug&gt;</code></td></tr>
+      <tr><th scope="row">タスク</th><td>スペース内のタブ</td><td>タスク ID（例 <code>fix-login</code>）</td><td><code>cos task start &lt;task&gt; --role lead</code></td></tr>
+      <tr><th scope="row">ワーカー <span class="tag tag-plan">予定 Phase 2</span></th><td>タスクのタブ内の分割ペイン</td><td><code>役割:エージェント</code>（例 <code>review:claude</code>）</td><td><code>cos task start &lt;task&gt; --role &lt;役割&gt;</code></td></tr>
+    </tbody></table></div>
+  <ul class="note uc-notes">
+    <li>パレット：1 項目「COS: プロジェクト・タスクを開く／作る…」</li>
+    <li>ダイアログ：1 プロジェクトを開く・2 プロジェクトを作る・3 タスクを開く・4 タスクを作る</li>
+    <li>hc 端末は名前を付けず ラベル <code>cos.project</code>・<code>cos.task</code>・<code>cos.role</code>・<code>cos.session</code> で判定</li>
+    <li>利用者が付け直した名前は上書きしない</li>
+    <li>全体用タスク（<code>--global</code>）は Phase 1 の連携層では未対応</li>
+  </ul>
+</section>
+
+<section class="section" id="uc-project-new" aria-labelledby="uc-project-new-t">
+  <div class="section-heading"><span class="section-number">01</span><h2 id="uc-project-new-t">プロジェクトを作って開く</h2><span class="tag tag-p1">Phase 1 実装済み</span></div>
+  <div class="uc-grid">
+    <div class="uc-col">
+      <h3>プロンプト</h3>
+      <ul class="prompts"><li><span class="who">オーナー → 全体用オーケストレーター</span><q>herdr-plugins のプロジェクトを作って開いて。リポジトリは &lt;url&gt;</q></li><li><span class="who">オーナー → パレット</span><q>2 プロジェクトを作る → herdr-plugins</q></li></ul>
+      <h3>コマンド</h3>
+      <pre class="code-block"><code>herdr-cos project new herdr-plugins --clone &lt;url&gt; --json
+ ├─ cos project new herdr-plugins --clone &lt;url&gt; --json
+ │    → cos.project/1（created: true・memory_snippet: 追記例）
+ ├─ folder が ~/COS/projects/herdr-plugins のスペースを探す（なし）
+ └─ herdr-app do space.new {name: &quot;herdr-plugins&quot;,
+        folder: &quot;~/COS/projects/herdr-plugins&quot;, tab: &quot;orchestrator&quot;,
+        argv: [&quot;cos&quot;, &quot;start&quot;, &quot;--project&quot;, &quot;herdr-plugins&quot;]}</code></pre>
+      <ul class="note uc-notes"><li>コアが失敗（<code>conflict</code> 4 など）：Herdr App を操作しない</li><li>同名スペースが別の folder にある：<code>herdr-plugins-2</code> から空き番号</li><li><code>memory.toml</code> への追記：<code>--memory</code> のときだけ（なしは追記例を表示）</li></ul>
+      <h3>ルール</h3>
+      <div class="ve-table-region" tabindex="0" role="region" aria-label="プロジェクトを作って開く のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
+        <tr><td>プロジェクトの作り方（slug・<code>repos/</code> へ clone・<code>project.md</code> の <code>- ルート:</code>・<code>memory.toml</code> 登録）</td><td><code>~/COS/AGENTS.md</code></td></tr>
+        <tr><td>冪等性と競合（既存の <code>project.md</code> を上書きしない）</td><td><code>cos-project-task-design.md</code></td></tr>
+        <tr><td>オーケストレーターが読む順：プロジェクト用 → 共通 → 個別ルール</td><td><code>~/.cos/AGENTS.project.md</code></td></tr>
+        <tr><td>プロジェクト固有の運用（雛形を置く 既存は上書きしない）</td><td><code>~/COS/projects/&lt;slug&gt;/AGENTS.md</code></td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="uc-col">
+      <h3>画面</h3>
+      <div class="scr-strip"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：スペース chief-of-staff が前面"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><rect class="scr-pane" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>前</b></figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後：新しいスペース herdr-plugins とタブ orchestrator が開く"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item is-active is-new" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><text class="scr-newmark" x="86" y="64" text-anchor="end">新</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active is-new" x="104.0" y="9" width="102.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><text class="scr-newmark" x="200.0" y="23" text-anchor="end">新</text><rect class="scr-pane is-new" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project herdr-plugins</text></svg><figcaption><b>後</b></figcaption></figure></div>
+      <h3>フォルダ</h3>
+      <pre class="code-block"><code>~/COS/projects/herdr-plugins/          ＋ 新規
+  project.md                           ＋ # herdr-plugins / - ルート: repos/herdr-plugins
+  AGENTS.md                            ＋ 個別ルールの雛形
+  AGENTS.project.md・AGENTS.common.md  ＋ 製品ルールへのリンク
+  repos/herdr-plugins/                 ＋ git clone
+  tasks/                               ＋ 空</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="uc-project-open" aria-labelledby="uc-project-open-t">
+  <div class="section-heading"><span class="section-number">02</span><h2 id="uc-project-open-t">プロジェクトを開く</h2><span class="tag tag-p1">Phase 1 実装済み</span></div>
+  <p class="note">スペースは folder で探す オーケストレーターの稼働中と停止中で結果が分かれる</p>
+  <div class="uc-grid">
+    <div class="uc-col">
+      <h3>プロンプト</h3>
+      <ul class="prompts"><li><span class="who">オーナー → パレット</span><q>1 プロジェクトを開く → chief-of-staff</q></li><li><span class="who">オーナー → 全体用オーケストレーター</span><q>chief-of-staff のプロジェクトを開いて</q></li></ul>
+      <h3>コマンド</h3>
+      <pre class="code-block"><code>herdr-cos project open chief-of-staff --json
+ ├─ cos project show chief-of-staff --json
+ │    → cos.project/1（orchestrator.running・pid）
+ ├─ folder = ~/COS/projects/chief-of-staff のスペースを space.select
+ ├─ 稼働中：ロックの pid を持つ端末のタブを tab.select
+ │          （hc get の pid と親プロセスで照合・全体で 5 秒まで）
+ └─ 停止中：tab.new {name: &quot;orchestrator&quot;, argv: cos start --project chief-of-staff}
+            停止した同名タブがあれば残して orchestrator-2</code></pre>
+      <ul class="note uc-notes"><li>タブ名では判定しない（停止した <code>orchestrator</code> と稼働中の <code>orchestrator-2</code> なら後者）</li><li>稼働中の端末のタブが見つからない：スペースだけ選ぶ</li></ul>
+      <h3>ルール</h3>
+      <div class="ve-table-region" tabindex="0" role="region" aria-label="プロジェクトを開く のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
+        <tr><td>1 スコープ 1 オーケストレーター・開き直しの既定動作</td><td><code>~/COS/AGENTS.md</code></td></tr>
+        <tr><td>名前が重なったとき（スペースは folder・タブは ID とラベルで判定）</td><td><code>docs/operation.md</code></td></tr>
+        <tr><td>Memory の読み込みは project scope</td><td><code>~/.cos/AGENTS.project.md</code></td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="uc-col">
+      <h3>画面</h3>
+      <div class="scr-strip three"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：herdr-plugins が前面"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item is-active" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-pane" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project herdr-plugins</text></svg><figcaption><b>前</b></figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（稼働中）：既存のタブ orchestrator を選ぶだけ"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>後（稼働中）</b> 選ぶだけ</figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（停止中）：停止したタブを残して orchestrator-2 を開く"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-stopped" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active is-new" x="199.0" y="9" width="114.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">orchestrator-2</text><text class="scr-newmark" x="307.0" y="23" text-anchor="end">新</text><rect class="scr-pane is-new" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>後（停止中）</b></figcaption></figure></div>
+      <h3>フォルダ</h3>
+      <pre class="code-block"><code>変化なし
+停止中から起動したとき：稼働中だけ ~/.cos/state/locks/project-chief-of-staff.lock を保持</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="uc-task-new" aria-labelledby="uc-task-new-t">
+  <div class="section-heading"><span class="section-number">03</span><h2 id="uc-task-new-t">タスクを作る</h2><span class="tag tag-p1">Phase 1 実装済み</span></div>
+  <div class="uc-grid">
+    <div class="uc-col">
+      <h3>プロンプト</h3>
+      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>fix-login のタスクを作って。ログイン後に画面が落ちる不具合の修正</q></li><li><span class="who">オーナー → パレット</span><q>4 タスクを作る → プロジェクト chief-of-staff・タスク ID fix-login</q></li></ul>
+      <h3>コマンド</h3>
+      <pre class="code-block"><code>（オーケストレーターが brief.md に Goal・Context・Constraints・Done when を書く）
+herdr-cos task new fix-login --project chief-of-staff \
+    --title &quot;ログイン後の不具合&quot; --brief brief.md --json
+ ├─ cos task new fix-login --project chief-of-staff --title … --brief brief.md --json
+ │    → cos.task/1（status: planned・worktrees[0].state: present）
+ └─ herdr-app do tab.new {space, name: &quot;fix-login&quot;, folder: 作業場所,
+        argv: [&quot;cos&quot;, &quot;task&quot;, &quot;start&quot;, &quot;fix-login&quot;,
+               &quot;--project&quot;, &quot;chief-of-staff&quot;, &quot;--role&quot;, &quot;lead&quot;]}
+      └─ タブの中の cos task start：リードのロック → sessions に s1
+         → status: active → worktree へ移ってエージェントを起動</code></pre>
+      <ul class="note uc-notes"><li>タスク ID が既にある：コアが <code>conflict</code>（4）を返し 何も開かない（番号は付けない）</li><li>同じ引数の再実行：<code>created: false</code> で既存を返す</li><li>リードのエージェント：Phase 1 は <code>config.toml</code> の既定 Phase 2 から <code>routing.toml</code> の <code>[roles.lead]</code> を明示</li></ul>
+      <h3>ルール</h3>
+      <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを作る のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
+        <tr><td>委任の前に Goal・Context・Constraints・Done when を整理</td><td><code>~/COS/AGENTS.md</code></td></tr>
+        <tr><td>範囲：<code>~/src</code> を直接編集しない・<code>repos/</code> は管理用 checkout</td><td><code>~/COS/AGENTS.md</code></td></tr>
+        <tr><td>委任の手順 <span class="tag tag-plan">予定 Phase 2</span></td><td><code>herdr-cos --skill</code><span class="tag tag-tentative">仮</span></td></tr>
+        <tr><td>リードのエージェント（Phase 1）：<code>[projects.&lt;slug&gt;] agent</code> &gt; <code>[default] agent</code></td><td><code>~/.cos/config.toml</code></td></tr>
+        <tr><td>リードのエージェント <span class="tag tag-plan">予定 Phase 2</span>：<code>[roles.lead] candidates</code></td><td><code>routing.toml</code><span class="tag tag-tentative">仮</span></td></tr>
+        <tr><td>案件固有の承認・検証</td><td><code>~/COS/projects/&lt;slug&gt;/AGENTS.md</code></td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="uc-col">
+      <h3>画面</h3>
+      <div class="scr-strip"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：タブ orchestrator だけ"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>前</b></figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後：タブ fix-login が開きリードが起動"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active is-new" x="199.0" y="9" width="84.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><text class="scr-newmark" x="277.0" y="23" text-anchor="end">新</text><rect class="scr-pane is-new" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="111.0" y="70.0">cos task start fix-login --project</text><text class="scr-cmd" x="111.0" y="81.0">chief-of-staff --role lead</text></svg><figcaption><b>後</b></figcaption></figure></div>
+      <h3>フォルダ</h3>
+      <pre class="code-block"><code>~/COS/projects/chief-of-staff/
+  tasks/fix-login/                ＋ 新規
+    task.json                     ＋ status: planned → active・sessions: [s1 lead]
+    brief.md                      ＋ --brief の写し
+    repos/chief-of-staff/         ＋ git worktree（ブランチ task/fix-login・元は HEAD）
+  repos/chief-of-staff/           変化なし（checkout とブランチはそのまま）
+~/.cos/state/locks/task-chief-of-staff--fix-login.lock   リードの稼働中だけ保持</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="uc-task-open" aria-labelledby="uc-task-open-t">
+  <div class="section-heading"><span class="section-number">04</span><h2 id="uc-task-open-t">タスクを開く</h2><span class="tag tag-p1">Phase 1 実装済み</span><span class="tag tag-plan">予定 Phase 2（resume）</span></div>
+  <p class="note">タブがなければ開いてリードを起動 リードの稼働中は選ぶだけ</p>
+  <div class="uc-grid">
+    <div class="uc-col">
+      <h3>プロンプト</h3>
+      <ul class="prompts"><li><span class="who">オーナー → パレット</span><q>3 タスクを開く → chief-of-staff・fix-login</q></li><li><span class="who">オーナー → オーケストレーター</span><q>fix-login の続きをやりたいので開いて</q></li></ul>
+      <h3>コマンド</h3>
+      <pre class="code-block"><code>herdr-cos task open fix-login --project chief-of-staff --json
+ ├─ cos task show fix-login --project chief-of-staff --json
+ │    → cos.task/1（task.lead.running・pid）
+ ├─ リード稼働中：lead.pid を持つ端末のタブを tab.select（名前を変えたタブでも）
+ ├─ 停止中・タブ fix-login あり：そのタブを選ぶだけ
+ └─ タブなし：tab.new {name: &quot;fix-login&quot;, argv: cos task start … --role lead}
+
+【予定 Phase 2】herdr-cos task resume fix-login
+ ├─ cos task show fix-login --json
+ └─ タブで cos task resume fix-login
+      （status を active に戻す・conversation_id があれば会話を再開）</code></pre>
+      <ul class="note uc-notes"><li>稼働中の端末のタブが見つからない：スペースだけ選び タブは作らない</li></ul>
+      <h3>ルール</h3>
+      <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを開く のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
+        <tr><td>二重起動防止はスコープ別の排他ロックで COS 本体が担う</td><td><code>~/COS/AGENTS.md</code></td></tr>
+        <tr><td>リードのロックと状態遷移（<code>done</code>・<code>abandoned</code>・<code>cleaned</code> は起動しない）</td><td><code>cos-project-task-design.md</code></td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="uc-col">
+      <h3>画面</h3>
+      <div class="scr-strip three"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：fix-login のタブはない"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>前</b> fix-login のタブは閉じてある</figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後：タブ fix-login を開きリードを起動"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active is-new" x="199.0" y="9" width="84.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><text class="scr-newmark" x="277.0" y="23" text-anchor="end">新</text><rect class="scr-pane is-new" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="111.0" y="70.0">cos task start fix-login --project</text><text class="scr-cmd" x="111.0" y="81.0">chief-of-staff --role lead</text></svg><figcaption><b>後（タブなし）</b></figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（リード稼働中）：既存タブを選ぶだけ"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos task start fix-login --role lead</text></svg><figcaption><b>後（稼働中）</b> 選ぶだけ</figcaption></figure></div>
+      <h3>フォルダ</h3>
+      <pre class="code-block"><code>tasks/fix-login/task.json   起動したときだけ sessions に s2（role: lead）を追加
+tasks/fix-login/repos/…     変化なし（既存の worktree で起動）</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="uc-worker" aria-labelledby="uc-worker-t">
+  <div class="section-heading"><span class="section-number">05</span><h2 id="uc-worker-t">ワーカーを起動する</h2><span class="tag tag-plan">予定 Phase 2</span></div>
+  <div class="uc-grid">
+    <div class="uc-col">
+      <h3>プロンプト</h3>
+      <ul class="prompts"><li><span class="who">オーナー → リード</span><q>レビューのワーカーを起動して</q></li><li><span class="who">リード自身の判断</span><q>実装が終わったので 実装と別系統のモデルでレビューを回す</q></li></ul>
+      <h3>コマンド</h3>
+      <pre class="code-block"><code>herdr-cos worker start --role review --json      （リードのペインから）
+ ├─ routing.toml [roles.review] candidates = [claude, gemini-4-neon, codex]
+ │    differ_from = &quot;impl&quot;（impl:codex と別系統）→ claude
+ ├─ cos task start fix-login --role review --agent claude --print --json
+ │    → cos.launch-plan/1（lock: null・record: s3）
+ └─ hc run --bg --parent &lt;リードの端末&gt;
+        --label herdr.space=… --label herdr.tab=…
+        --label cos.task=fix-login --label cos.role=review
+        -- cos task start fix-login --role review --agent claude
+    （代替：herdr-app do pane.split {pane, argv}）
+返却：ワーカー → hc send &lt;リード&gt;（report のパス）
+      → リードが cos task update --progress 2/5 --report report.md</code></pre>
+      <ul class="note uc-notes"><li>ワーカーにロックはない 同じ役割が稼働中なら連携層が <code>review-2:claude</code> と番号を付ける</li><li><code>--outlive-parent</code> は付けない（リードが終われば一緒に終わる）</li><li>孫ワーカーはタスクの依頼に書かれたときだけ</li></ul>
+      <h3>ルール</h3>
+      <div class="ve-table-region" tabindex="0" role="region" aria-label="ワーカーを起動する のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
+        <tr><td>役割ごとの候補・<code>differ_from</code>・<code>[fallback] max_chain</code></td><td><code>routing.toml</code><span class="tag tag-tentative">仮</span></td></tr>
+        <tr><td>委任の手順（起動・返却・待ち合わせ・切り替え）</td><td><code>herdr-cos --skill</code><span class="tag tag-tentative">仮</span></td></tr>
+        <tr><td>利用者が足す委任の決まり（任意）</td><td><code>delegation.md</code><span class="tag tag-tentative">仮</span></td></tr>
+        <tr><td>独立した検証は別エージェントで行う</td><td><code>~/COS/AGENTS.md</code></td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="uc-col">
+      <h3>画面</h3>
+      <div class="scr-strip"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：リードと impl:codex"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="122.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos task start</text><text class="scr-cmd" x="111.0" y="81.0">fix-login --role lead</text><rect class="scr-pane" x="230.0" y="40.0" width="122.0" height="158.0" rx="4"/><text class="scr-pn" x="237.0" y="56.0">impl:codex</text><text class="scr-cmd" x="237.0" y="70.0">cos task start</text><text class="scr-cmd" x="237.0" y="81.0">fix-login --role impl</text><text class="scr-cmd" x="237.0" y="92.0">--agent codex</text></svg><figcaption><b>前</b></figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後：同じタブに review:claude のペインが増える"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="122.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos task start</text><text class="scr-cmd" x="111.0" y="81.0">fix-login --role lead</text><rect class="scr-pane" x="230.0" y="40.0" width="122.0" height="77.0" rx="4"/><text class="scr-pn" x="237.0" y="56.0">impl:codex</text><text class="scr-cmd" x="237.0" y="70.0">cos task start</text><text class="scr-cmd" x="237.0" y="81.0">fix-login --role impl</text><text class="scr-cmd" x="237.0" y="92.0">--agent codex</text><rect class="scr-pane is-new" x="230.0" y="121.0" width="122.0" height="77.0" rx="4"/><text class="scr-pn" x="237.0" y="137.0">review:claude</text><text class="scr-newmark" x="345.0" y="137.0" text-anchor="end">新</text><text class="scr-cmd" x="237.0" y="151.0">cos task start</text><text class="scr-cmd" x="237.0" y="162.0">fix-login --role</text><text class="scr-cmd" x="237.0" y="173.0">review --agent claude</text></svg><figcaption><b>後</b></figcaption></figure></div>
+      <h3>フォルダ</h3>
+      <pre class="code-block"><code>tasks/fix-login/task.json   sessions に s3 {role: review, agent: claude, parent: s1}
+                            status は変わらない（active のまま）
+tasks/fix-login/repos/…     共有（present の worktree が 1 つならそこが作業フォルダ）</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="uc-status" aria-labelledby="uc-status-t">
+  <div class="section-heading"><span class="section-number">06</span><h2 id="uc-status-t">状態を確かめる</h2><span class="tag tag-plan">予定 Phase 2</span></div>
+  <p class="note">コアの記録と Herdr App のライブ状態（working・blocked など）を突き合わせる</p>
+  <div class="uc-grid">
+    <div class="uc-col">
+      <h3>プロンプト</h3>
+      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>chief-of-staff のタスクの進み具合を教えて</q></li></ul>
+      <h3>コマンド</h3>
+      <pre class="code-block"><code>herdr-cos status --project chief-of-staff --json
+ ├─ cos task list --project chief-of-staff --json   → 記録
+ ├─ hc ls --json                                    → 端末のライブ状態
+ └─ herdr-app ls                                    → スペース・タブ・ペイン
+ → cos.* ラベルと host_env で突き合わせて herdr-cos.status/1
+
+{&quot;schema&quot;: &quot;herdr-cos.status/1&quot;, &quot;project&quot;: &quot;chief-of-staff&quot;,
+ &quot;tasks&quot;: [{&quot;id&quot;: &quot;fix-login&quot;, &quot;status&quot;: &quot;active&quot;, &quot;progress&quot;: {&quot;done&quot;: 2, &quot;total&quot;: 5},
+   &quot;sessions&quot;: [{&quot;id&quot;: &quot;s1&quot;, &quot;role&quot;: &quot;lead&quot;, &quot;agent&quot;: &quot;claude&quot;, &quot;running&quot;: true,
+     &quot;live&quot;: {&quot;terminal&quot;: &quot;t7&quot;, &quot;tab&quot;: &quot;tb…&quot;, &quot;status&quot;: &quot;working&quot;}}]}]}</code></pre>
+      <ul class="note uc-notes"><li>Herdr App の外（Orca・素の端末）：<code>cos task list --json</code> だけを読み <code>live</code> は <code>null</code></li><li>依頼と返却の正本は <code>brief.md</code>・<code>report.md</code></li></ul>
+      <h3>ルール</h3>
+      <div class="ve-table-region" tabindex="0" role="region" aria-label="状態を確かめる のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
+        <tr><td>返却を完了条件と照合してから 結論から簡潔に報告</td><td><code>~/COS/AGENTS.md</code></td></tr>
+        <tr><td>状態の持ち主（記録はコア・ライブ状態はホスト）</td><td><code>docs/operation.md</code></td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="uc-col">
+      <h3>画面</h3>
+      <div class="scr-strip"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="画面は変わらない：オーケストレーターのペインで読むだけ"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">herdr-cos status --project chief-of-staff</text><text class="scr-cmd" x="111.0" y="81.0">--json</text></svg><figcaption><b>前後とも同じ</b> 読み取りだけ</figcaption></figure></div>
+      <h3>フォルダ</h3>
+      <pre class="code-block"><code>変化なし（読み取りだけ ロックも取らない）</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="uc-done-clean" aria-labelledby="uc-done-clean-t">
+  <div class="section-heading"><span class="section-number">07</span><h2 id="uc-done-clean-t">完了と片付け</h2><span class="tag tag-plan">予定 Phase 2（done）</span><span class="tag tag-plan">予定 Phase 3（clean）</span></div>
+  <p class="note"><code>done</code> は記録だけ <code>clean</code> はオーナーの承認後だけ worktree を消す タブはオーナーが閉じる</p>
+  <div class="uc-grid">
+    <div class="uc-col">
+      <h3>プロンプト</h3>
+      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>fix-login は完了として記録して</q></li><li><span class="who">オーナー → オーケストレーター</span><q>fix-login を片付けて</q></li><li><span class="who">オーナー → 確認ダイアログ</span><q>消す worktree・ブランチを確かめて「承認」</q></li></ul>
+      <h3>コマンド</h3>
+      <pre class="code-block"><code>【予定 Phase 2】herdr-cos task done fix-login --report report.md --json
+ ├─ cos task done fix-login --report report.md --json
+ │    → status: done（リード稼働中は conflict 4・--force で記録だけ）
+ └─ タブを閉じるかをオーナーに確認（自動で閉じない）
+
+【予定 Phase 3】herdr-cos task clean fix-login
+ ├─ cos task clean fix-login --json
+ │    → cos.clean-plan/1（executed: false・何も消さない）
+ ├─ 確認ダイアログ（worktree・ブランチ・blocked_by）→ オーナーが承認
+ └─ cos task clean fix-login --yes --json
+      → worktree を削除・マージ済みのブランチだけ削除・status: cleaned</code></pre>
+      <ul class="note uc-notes"><li><code>blocked_by</code> があれば何も消さない：<code>dirty</code>（未コミット）・<code>unmerged</code>・<code>running</code>（リード稼働中）・<code>status</code>（<code>done</code> でない）</li><li><code>--force</code> でも <code>running</code>・<code>status</code> は無視せず 未マージのブランチは消さない</li></ul>
+      <h3>ルール</h3>
+      <div class="ve-table-region" tabindex="0" role="region" aria-label="完了と片付け のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
+        <tr><td>破壊的操作・データ消去は利用者の事前承認</td><td><code>~/COS/AGENTS.md</code></td></tr>
+        <tr><td>案件固有の承認・検証</td><td><code>~/COS/projects/&lt;slug&gt;/AGENTS.md</code></td></tr>
+        <tr><td>削除を伴うのは <code>cos task clean</code> だけ <code>--yes</code> が承認の手段</td><td><code>cos-project-task-design.md</code></td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="uc-col">
+      <h3>画面</h3>
+      <div class="scr-strip"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：fix-login のリードとワーカーは終了済み"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><rect class="scr-pane is-stopped" x="104.0" y="40.0" width="122.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-stopmark" x="219.0" y="56.0" text-anchor="end">終了</text><text class="scr-cmd" x="111.0" y="70.0">cos task start</text><text class="scr-cmd" x="111.0" y="81.0">fix-login --role lead</text><rect class="scr-pane is-stopped" x="230.0" y="40.0" width="122.0" height="158.0" rx="4"/><text class="scr-pn" x="237.0" y="56.0">review:claude</text><text class="scr-stopmark" x="345.0" y="56.0" text-anchor="end">終了</text><text class="scr-cmd" x="237.0" y="70.0">cos task start</text><text class="scr-cmd" x="237.0" y="81.0">fix-login --role</text><text class="scr-cmd" x="237.0" y="92.0">review</text></svg><figcaption><b>前</b></figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後：オーナーがタブ fix-login を閉じた状態"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-gone" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t scr-strike" x="207.0" y="23">fix-login</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>後</b> タブはオーナーが閉じる</figcaption></figure></div>
+      <h3>フォルダ</h3>
+      <pre class="code-block"><code>tasks/fix-login/task.json         status: active → done → cleaned
+                                  worktrees[0].state: present → removed
+tasks/fix-login/repos/chief-of-staff/   − 削除（git worktree remove）
+ブランチ task/fix-login           − repos/chief-of-staff の HEAD から届くときだけ git branch -d
+tasks/fix-login/（brief.md・report.md・task.json）   残る
+repos/chief-of-staff・会話ログ・知識                  残る</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="uc-double" aria-labelledby="uc-double-t">
+  <div class="section-heading"><span class="section-number">08</span><h2 id="uc-double-t">二重起動防止</h2><span class="tag tag-p1">Phase 1 実装済み</span></div>
+  <p class="note">コアのロックが止める（終了コード 3） 連携層は先に稼働を確かめ 既存のタブを選ぶ</p>
+  <div class="uc-grid">
+    <div class="uc-col">
+      <h3>プロンプト</h3>
+      <ul class="prompts"><li><span class="who">オーナー → パレット</span><q>1 プロジェクトを開く → chief-of-staff（オーケストレーターは別のタブで稼働中）</q></li><li><span class="who">誰か → 別の端末</span><q>cos start --project chief-of-staff</q></li></ul>
+      <h3>コマンド</h3>
+      <pre class="code-block"><code>① herdr-cos project open chief-of-staff
+    └─ cos project show --json → orchestrator.running: true
+       → 新しく作らず ロックの pid を持つ端末のタブを選ぶ
+② cos start --project chief-of-staff（別の端末）
+    └─ project-chief-of-staff.lock が取れない → 終了コード 3（何も起動しない）
+③ cos task start fix-login --role lead（2 つ目）
+    └─ task-chief-of-staff--fix-login.lock が取れない
+       → 何も記録せず終了コード 3
+④ ワーカー：ロックなし（同じ役割の稼働中は連携層が番号を付けて重ねない）</code></pre>
+      <ul class="note uc-notes"><li>オーケストレーターとタスクのロックは独立（オーケストレーター稼働中でもタスクは起動できる）</li><li>ロック：<code>~/.cos/state/locks/</code> の <code>flock</code>（<code>COS_MEMORY_HOME</code> があればその下） 異常終了では OS が解放</li></ul>
+      <h3>ルール</h3>
+      <div class="ve-table-region" tabindex="0" role="region" aria-label="二重起動防止 のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
+        <tr><td><code>cos start</code> の <code>flock</code>・競合時は終了コード 3</td><td><code>~/COS/AGENTS.md</code></td></tr>
+        <tr><td>対象スコープに稼働中（<code>state=working</code>）のオーケストレーターがあれば確認のため止まる</td><td><code>~/COS/AGENTS.md</code></td></tr>
+        <tr><td>ロックの一覧と保持する間</td><td><code>cos-project-task-design.md</code></td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="uc-col">
+      <h3>画面</h3>
+      <div class="scr-strip"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：herdr-plugins が前面 chief-of-staff のオーケストレーターは稼働中"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item is-active" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-pane" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project herdr-plugins</text></svg><figcaption><b>前</b></figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後：既存のタブ orchestrator を選ぶだけ"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff（稼働中）</text></svg><figcaption><b>後</b> 新しいタブは作らない</figcaption></figure></div>
+      <h3>フォルダ</h3>
+      <pre class="code-block"><code>変化なし（② ③ は何も記録しない）</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="uc-memory" aria-labelledby="uc-memory-t">
+  <div class="section-heading"><span class="section-number">09</span><h2 id="uc-memory-t">COS Memory とのつながり</h2><span class="tag tag-p1">既存機能</span></div>
+  <p class="note">2 つの経路から同じ project scope に入る worktree は作業場所の配下なので追加の登録は不要</p>
+  <div class="uc-grid">
+    <div class="uc-col">
+      <h3>プロンプト</h3>
+      <ul class="prompts"><li><span class="who">依頼なし</span><q>セッションの起動時とプロンプトの送信時に自動でつながる</q></li><li><span class="who">リード → 自分の記憶</span><q>前回 fix-login で調べたログイン処理の結果を memory_search で探す</q></li></ul>
+      <h3>コマンド</h3>
+      <pre class="code-block"><code>オーケストレーター（cwd = ~/COS/projects/chief-of-staff）
+ └─ cos start が置いた入口 → scope_mcp --scope project --project chief-of-staff
+
+リード・ワーカー（cwd = tasks/fix-login/repos/chief-of-staff）
+ └─ cos hook install の全体 hook
+      scope_mcp --scope cwd・entry --entry-role worker --memory-scope cwd --global-hook
+      → memory.toml [[projects]] の paths を最長一致
+        （なければ git common-dir の一意一致 → repos/chief-of-staff）
+      → project scope chief-of-staff</code></pre>
+      <ul class="note uc-notes"><li>作業場所の入口がある cwd：全体 hook は注入しない（二重の注入を防ぐ）</li><li>未登録のフォルダ・候補が複数：空範囲（何も読まない）</li><li>Antigravity：<code>cos hook</code> 未対応（作業場所の <code>.agents/plugins/cos-memory/</code> を使う）</li><li><code>cos task new</code> は <code>memory.toml</code> を変えない</li><li>worktree を消しても会話ログと知識は残る</li></ul>
+      <h3>ルール</h3>
+      <div class="ve-table-region" tabindex="0" role="region" aria-label="COS Memory のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
+        <tr><td>Memory の読み込みは <code>--scope project --project &lt;slug&gt;</code></td><td><code>~/.cos/AGENTS.project.md</code></td></tr>
+        <tr><td>過去の記憶は <code>memory_*</code> MCP ツールで参照</td><td><code>~/.cos/AGENTS.common.md</code></td></tr>
+        <tr><td>全体用オーケストレーターは <code>--scope full</code></td><td><code>~/.cos/AGENTS.global.md</code></td></tr>
+        <tr><td>project scope の登録（作業場所のパスを <code>paths</code> に含める）</td><td><code>~/.cos/memory.toml</code></td></tr>
+        <tr><td>実際の範囲は起動結果で確認 取得できない記憶から現在を断定しない</td><td><code>~/COS/AGENTS.md</code></td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="uc-col">
+      <h3>経路</h3>
+      <figure class="mem-fig">
+<svg class="mem" viewBox="0 0 720 300" role="img" aria-label="オーケストレーターは作業場所の入口から リードとワーカーは全体 hook から同じ project scope の COS Memory につながる">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mem-arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="mem-box" x="10" y="14" width="220" height="92" rx="6"/>
+  <text class="mem-h" x="22" y="36">オーケストレーター</text>
+  <text class="mem-s" x="22" y="56">cwd: ~/COS/projects/chief-of-staff</text>
+  <text class="mem-s" x="22" y="74">起動：cos start --project</text>
+  <text class="mem-s" x="22" y="92">タブ orchestrator</text>
+
+  <rect class="mem-box" x="10" y="150" width="220" height="110" rx="6"/>
+  <text class="mem-h" x="22" y="172">リード・ワーカー</text>
+  <text class="mem-s" x="22" y="192">cwd: tasks/fix-login/</text>
+  <text class="mem-s" x="22" y="208">     repos/chief-of-staff</text>
+  <text class="mem-s" x="22" y="228">起動：cos task start</text>
+  <text class="mem-s" x="22" y="246">（入口は配置しない）</text>
+
+  <rect class="mem-entry" x="262" y="14" width="210" height="92" rx="6"/>
+  <text class="mem-h" x="274" y="36">作業場所の入口</text>
+  <text class="mem-s" x="274" y="56">cos start が配置</text>
+  <text class="mem-s" x="274" y="74">.mcp.json + .claude/・.codex/</text>
+  <text class="mem-s" x="274" y="92">.agents/plugins/cos-memory/</text>
+
+  <rect class="mem-entry" x="262" y="150" width="210" height="110" rx="6"/>
+  <text class="mem-h" x="274" y="172">全体 hook と MCP</text>
+  <text class="mem-s" x="274" y="192">cos hook install が配置</text>
+  <text class="mem-s" x="274" y="210">~/.claude・~/.codex・~/.pi</text>
+  <text class="mem-s" x="274" y="228">scope_mcp --scope cwd</text>
+  <text class="mem-s" x="274" y="246">entry --entry-role worker</text>
+
+  <rect class="mem-store" x="510" y="80" width="200" height="120" rx="6"/>
+  <text class="mem-h" x="522" y="104">COS Memory</text>
+  <text class="mem-s" x="522" y="124">project scope</text>
+  <text class="mem-s" x="522" y="142">chief-of-staff</text>
+  <text class="mem-s" x="522" y="166">memory.toml [[projects]]</text>
+  <text class="mem-s" x="522" y="184">paths の最長一致で解決</text>
+
+  <line class="mem-line" x1="230" y1="60" x2="258" y2="60" marker-end="url(#ah)"/>
+  <line class="mem-line" x1="230" y1="205" x2="258" y2="205" marker-end="url(#ah)"/>
+  <path class="mem-line" d="M472,60 C495,60 490,120 506,120" marker-end="url(#ah)"/>
+  <path class="mem-line" d="M472,205 C495,205 490,160 506,160" marker-end="url(#ah)"/>
+  <text class="mem-s" x="300" y="128">--scope project --project chief-of-staff</text>
+  <text class="mem-s" x="300" y="282">cwd → path 最長一致 → git common-dir</text>
+</svg><figcaption>2 つの経路から同じ project scope に入る</figcaption></figure>
+      <h3>フォルダ</h3>
+      <pre class="code-block"><code>~/COS/projects/chief-of-staff/
+  .mcp.json・.claude/・.codex/・.agents/plugins/cos-memory/   cos start が配置
+~/.claude/settings.json・~/.claude.json                       cos hook install が配置
+~/.codex/hooks.json・config.toml / ~/.pi/agent/…              同上
+~/.cos/memory.toml                                             cos project new --memory のときだけ追記</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="rules" aria-labelledby="rules-t">
+  <div class="section-heading"><span class="section-number">10</span><h2 id="rules-t">ルールとモデル定義の置き場所</h2></div>
+  <p><strong>ホストに依存する委任の手順とモデルの選び方は Herdr App 側 ホストに依存しない判断の決まりは個別ルール <code>AGENTS.md</code> COS 自身の処理の設定は <code>~/.cos/config.toml</code></strong></p>
+  <div class="ve-table-region" tabindex="0" role="region" aria-label="ルールの定義元の一覧" style="margin-top:12px"><table><thead><tr><th scope="col">定義元</th><th scope="col">読む人・場面</th><th scope="col">中身</th></tr></thead><tbody>
+    <tr><th scope="row"><code>~/.cos/AGENTS.global.md</code></th><td>全体用オーケストレーターが最初に読む</td><td>個別ルール <code>AGENTS.md</code> を読む・Memory は <code>--scope full</code></td></tr>
+    <tr><th scope="row"><code>~/.cos/AGENTS.project.md</code></th><td>プロジェクト用オーケストレーターが最初に読む</td><td>共通ルール・個別ルールを読む・Memory は project scope</td></tr>
+    <tr><th scope="row"><code>~/.cos/AGENTS.common.md</code></th><td>プロジェクト用の共通</td><td><code>memory_*</code> MCP・<code>cos --help</code> を参照</td></tr>
+    <tr><th scope="row"><code>~/COS/AGENTS.md</code></th><td>すべてのオーケストレーター</td><td>安全境界・進め方と委任・二重起動防止・範囲・プロジェクト作成・返答の原則</td></tr>
+    <tr><th scope="row"><code>~/COS/projects/&lt;slug&gt;/AGENTS.md</code></th><td>そのプロジェクトのオーケストレーター</td><td>案件固有の運用・承認・検証</td></tr>
+    <tr><th scope="row"><code>${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml</code><span class="tag tag-tentative">仮</span></th><td><code>herdr-cos worker start</code>・<code>herdr-cos routing --json</code></td><td><code>[models]</code>・<code>[roles]</code>・<code>[fallback]</code></td></tr>
+    <tr><th scope="row"><code>herdr-cos --skill</code>（<code>skill/SKILL.md</code>）<span class="tag tag-tentative">仮</span></th><td>Herdr App で動くオーケストレーターとリード</td><td>委任の手順（起動・返却・待ち合わせ・切り替え）</td></tr>
+    <tr><th scope="row"><code>${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md</code><span class="tag tag-tentative">仮</span></th><td><code>herdr-cos --skill</code> が続けて表示</td><td>利用者が足す委任の決まり（任意）</td></tr>
+    <tr><th scope="row"><code>~/.cos/config.toml</code></th><td><code>cos start</code>・<code>cos task start</code></td><td>ホストなしで起動するときの既定のエージェント・学習と要約の実行役</td></tr>
+    <tr><th scope="row"><code>~/.cos/memory.toml</code></th><td>hook と MCP の scope 解決</td><td><code>[[projects]]</code> の <code>paths</code></td></tr>
+  </tbody></table></div>
+  <ul class="note uc-notes"><li><span class="tag tag-tentative">仮</span> の置き場所は Phase 2 で作る予定</li><li><code>~/COS/AGENTS.md</code> の Orca 前提の記述を Herdr 用に書き換える案は Phase 2 でオーナーに提案する予定</li></ul>
+</section>
+
+<footer class="page-footer">仕様を更新したらこのページも同じ変更で更新する 出典：chief-of-staff の <a href="https://github.com/k1kk1/chief-of-staff/blob/main/docs/orchestrator/cos-project-task-design.md">cos-project-task-design.md</a>・<a href="operation.md">docs/operation.md</a>・<a href="../README.md">README.md</a></footer>
+</main>
+<script>
+(() => {
+  const links = [...document.querySelectorAll('.sidebar nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting);
+    if (!visible.length) return;
+    const id = visible[0].target.id;
+    links.forEach(link => {
+      if (link.hash === '#' + id) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-35% 0px -60% 0px' });
+  links.forEach(link => {
+    const node = document.getElementById(link.hash.slice(1));
+    if (node) observer.observe(node);
+  });
+  document.querySelectorAll('pre.code-block').forEach(pre => {
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy-button';
+    button.textContent = 'コピー';
+    button.addEventListener('click', async () => {
+      const text = pre.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = 'コピーしました';
+      } catch {
+        button.textContent = 'コピーできません';
+      }
+      setTimeout(() => { button.textContent = 'コピー'; }, 2000);
+    });
+    wrap.appendChild(button);
+  });
+})();
+</script>
+</body>
+</html>

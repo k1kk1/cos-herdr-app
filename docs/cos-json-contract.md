@@ -1,6 +1,6 @@
 # COS コアとの JSON 契約（herdr-cos が読むもの）
 
-`herdr-app-cos` の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` で返す 1 つの JSON オブジェクトだけを使います。コアの内部モジュールは読みません。契約の正本は chief-of-staff 側の設計書（`tasks/herdr-commands-design-20261209/design.md` の 4 章「連携層との境界（JSON 契約）」と 5.3 節 `task.json`）で、正式化後は chief-of-staff の `docs/` の仕様文書が正本になります。ここには herdr-cos が実際に頼っている部分だけを書きます。
+cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` で返す 1 つの JSON オブジェクトだけを使います。コアの内部モジュールは読みません。契約の正本は chief-of-staff の [`docs/orchestrator/cos-project-task-design.md`](https://github.com/k1kk1/chief-of-staff/blob/main/docs/orchestrator/cos-project-task-design.md) の 4 章「JSON 契約」（4.3 節 `task.json`）です。ここには herdr-cos が実際に頼っている部分だけを書きます。
 
 ## 呼ぶコマンド
 

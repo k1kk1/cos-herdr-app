@@ -1,6 +1,6 @@
 # cos-herdr-app
 
-COS（chief-of-staff の `cos`）と Herdr App をつなぐリポジトリです。COS のプロジェクトを Herdr App のスペース、タスクをタブとして開く連携層です。CLI `bin/herdr-cos`（Node）と、それを呼ぶ Mod でできています。プロジェクト・タスク・ロック・記録はコアの `cos` が持ち、ここではスペースとタブを探すか作り、その中で `cos` を起動するだけです。コアとの JSON 契約は [docs/cos-json-contract.md](docs/cos-json-contract.md) にあります。
+COS（chief-of-staff の `cos`）と Herdr App をつなぐリポジトリです。COS のプロジェクトを Herdr App のスペース、タスクをタブとして開く連携層です。CLI `bin/herdr-cos`（Node）と、それを呼ぶ Mod でできています。プロジェクト・タスク・ロック・記録はコアの `cos` が持ち、ここではスペースとタブを探すか作り、その中で `cos` を起動するだけです。コアとの JSON 契約は [docs/cos-json-contract.md](docs/cos-json-contract.md) にあります。Herdr App での運用（画面との対応・命名・状態の分担・ルールの置き場所）は [docs/operation.md](docs/operation.md)、依頼ごとの動きの図解は [docs/guide.html](docs/guide.html) にあります。
 
 動かすには chief-of-staff の `cos`（`cos project`・`cos task` を持つ版）と Herdr App（`herdr-app`）が必要です。COS 本体の仕様と開発は chief-of-staff、ほかの Herdr 用 Mod とプラグインは herdr-plugins にあります。
 
