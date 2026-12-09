@@ -217,7 +217,8 @@ table.rules td:first-child { width: 58%; }
   <ul class="note uc-notes">
     <li>パレット：1 項目「COS: プロジェクト・タスクを開く／作る…」</li>
     <li>ダイアログ：1 プロジェクトを開く・2 プロジェクトを作る・3 タスクを開く・4 タスクを作る</li>
-    <li>判定はコアのロックの pid とセッションの <code>host_env</code>（<code>HERDR_PANE_ID</code>・<code>HC_TERMINAL_ID</code>）で行い 名前は表示用 hc 端末には名前を付けず（コロンを使えないため） ラベル <code>cos.pane=&lt;役割&gt;:&lt;エージェント&gt;</code> を付ける（<code>herdr-app ls</code> に <code>pane.rename</code> の名前が出ないため）</li>
+    <li>判定はコアのロックの pid とセッションの <code>host_env</code>（<code>HERDR_PANE_ID</code>・<code>HC_TERMINAL_ID</code>）で行い 名前は表示用</li>
+    <li>ペイン名は画面の名前（<code>pane.rename</code>）と端末ラベル <code>cos.pane=&lt;役割&gt;:&lt;エージェント&gt;</code> の両方に付け <code>status</code> はラベルから読む（<code>herdr-app ls</code> に画面の名前が出ないため）</li>
     <li>利用者が付け直した名前は上書きしない</li>
     <li>全体用タスク（<code>--global</code>）は連携層では未対応</li><li>端末から：<code>herdr-cos task resume</code>・<code>worker start</code>・<code>status</code>・<code>task done</code>・<code>routing</code>・<code>config check</code>・<code>--skill</code></li><li>タスクのセッション（リード・ワーカー）は作業場所の <code>AGENTS.md</code> を読まずに起動する（10 章）</li>
   </ul>
@@ -401,10 +402,11 @@ tasks/fix-login/repos/…     変化なし（既存の worktree で起動）</co
  │      失敗（done のタスク・非対応のエージェントなど）なら何も開かない
  ├─ タブ fix-login あり：tab.select → pane.split {pane: そのタブのペイン,
  │      argv: /bin/zsh -lic … cos task resume fix-login … --role lead}
- └─ タブなし：tab.new {name: &quot;fix-login&quot;, argv: cos task resume … --role lead}
+ ├─ タブなし：tab.new {name: &quot;fix-login&quot;, argv: cos task resume … --role lead}
+ └─ 新しいペインに pane.rename lead:claude ＋ hc label cos.pane=lead:claude
       └─ ペインの中の cos task resume：リードのロック → sessions に s2
          → 会話 ID で続ける（claude --resume・pi --session-id・codex resume）</code></pre>
-      <ul class="note uc-notes"><li>会話を続けられない（会話 ID がない・エージェントが違う・antigravity）：新しく起動し 最初の指示に前のセッション ID・<code>progress.note</code>・<code>report.md</code> を入れる</li><li>結果の <code>resume.conversation</code> がどちらになったかを示す</li><li>作業場所のルールを外す引数は <code>resume</code> にも付く（コアが付ける）</li><li>再開したリードのペインは <code>lead:&lt;エージェント&gt;</code> と名付ける 止まった旧リードのペインは閉じない（閉じるかはオーナーが決める）</li></ul>
+      <ul class="note uc-notes"><li>会話を続けられない（会話 ID がない・エージェントが違う・antigravity）：新しく起動し 最初の指示に前のセッション ID・<code>progress.note</code>・<code>report.md</code> を入れる</li><li>会話 ID はあるがエージェントの保存先に会話がない：新しい会話で起動し（<code>resume.conversation: false</code>） コアが <code>warnings[]</code> に <code>conversation_missing</code> を出す（ペインにも注意を 1 行）</li><li>結果の <code>resume.conversation</code> がどちらになったかを示す</li><li>作業場所のルールを外す引数は <code>resume</code> にも付く（コアが付ける）</li><li>再開したリードのペインは <code>lead:&lt;エージェント&gt;</code> と名付ける 止まった旧リードのペインは閉じない（閉じるかはオーナーが決める）</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを再開する のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td><code>planned</code>・<code>active</code>・<code>waiting</code> から <code>active</code> に戻して起動 リードのロック使用中は <code>locked</code>（3）</td><td><code>cos-project-task-design.md</code></td></tr>
@@ -430,17 +432,19 @@ tasks/fix-login/repos/…     変化なし（既存の worktree で再開）</co
       <h3>プロンプト</h3>
       <ul class="prompts"><li><span class="who">オーナー → リード</span><q>レビューのワーカーを起動して</q></li><li><span class="who">リード自身の判断</span><q>実装が終わったので 実装と別系統のモデルでレビューを回す</q></li></ul>
       <h3>コマンド</h3>
-      <pre class="code-block"><code>herdr-cos worker start --role review --json      （リードのペインから）
+      <pre class="code-block"><code>herdr-cos worker start --role review --prompt-file review.md --json
+                                             （リードが自分のペインから実行）
+ ├─ cos task show fix-login --json   → 稼働中の review があれば選ぶだけ
  ├─ routing.toml [roles.review] candidates = [claude, gemini-4-neon, codex]
  │    differ_from = &quot;impl&quot;（impl:codex と別系統）→ claude
- ├─ cos task show fix-login --json   → 稼働中の review があれば選ぶだけ
+ ├─ herdr-app ls で HC_TERMINAL_ID の端末からペインとタブを引く
+ │    タスクのタブでなければ not_task_tab（2）で止める
  ├─ cos task start fix-login --project chief-of-staff --role review
- │      --agent claude --parent s1 --print --json
+ │      --agent claude --parent s1 --prompt-file review.md --print --json
  │    → cos.launch-plan/1（lock: null） 失敗ならペインを作らない
- ├─ herdr-app ls で HC_TERMINAL_ID の端末からペインとタブを引く（タスクのタブでなければ止める）
  ├─ herdr-app do pane.split {pane: 呼び出し元のペイン, direction: &quot;right&quot;,
  │      argv: /bin/zsh -lic … cos task start fix-login … --role review
- │            --agent claude --parent s1}
+ │            --agent claude --parent s1 --prompt-file review.md}
  │    → {pane: p…, terminal: t9}
  ├─ herdr-app do pane.rename {pane: p…, name: &quot;review:claude&quot;}
  │    ＋ hc label t9 cos.pane=review:claude（status が名前を読む）
@@ -448,13 +452,14 @@ tasks/fix-login/repos/…     変化なし（既存の worktree で再開）</co
 待ち合わせ：hc wait t9 --json --timeout 600   （placement.terminal を端末ごとに）
       → 戻ったら herdr-cos status --json で s3 の running・live.state を確かめる
 返却：ワーカーが cos task update --progress 2/5 --report report.md</code></pre>
-      <ul class="note uc-notes"><li>同じ役割のセッションが稼働中なら新しく作らず そのペインを <code>tab.select</code>・<code>pane.focus</code> で選ぶ</li><li><code>--new</code>：稼働中でも番号付きの役割（<code>review-2</code>）で並べて起動</li><li><code>--prompt-file &lt;file&gt;</code>：最初の指示に足す内容を <code>cos task start</code> へ渡す</li><li><code>--retry-of &lt;sN&gt;</code>：止まった <code>sN</code> の次の候補を選び <code>cos task start --retry-of</code> で記録する</li><li>呼び出し元がタスクのタブでない（オーケストレーターのタブなど）：<code>not_task_tab</code>（2）で何も開かない</li><li>同じタブに同じ名前のペインがあれば <code>review-2:claude</code></li><li><code>--agent</code> を付ければ <code>routing.toml</code> は読まない</li><li>Herdr App のペインには <code>HERDR_PANE_ID</code> がなく <code>HC_TERMINAL_ID</code> だけがある：その端末から呼び出し元のペインを引く どちらもない（Herdr App の外）ときは <code>herdr_unavailable</code> で止め 端末の <code>cos task start --role</code> を示す</li><li>ワーカーは hc の子にならない（<code>hc wait --children</code> は使えず 結果の <code>placement.terminal</code> を <code>hc wait &lt;端末&gt;</code> で待ってから <code>status</code> で確かめる） 向きは Herdr App のレイアウトが決める</li><li>孫ワーカーはタスクの依頼に書かれたときだけ</li></ul>
+      <ul class="note uc-notes"><li>同じ役割のセッションが稼働中なら新しく作らず そのペインを <code>tab.select</code>・<code>pane.focus</code> で選ぶ</li><li><code>--new</code>：稼働中でも番号付きの役割（<code>review-2</code>・ペイン名 <code>review-2:claude</code>）で並べて起動</li><li><code>--prompt-file &lt;file&gt;</code>：最初の指示に足す内容を <code>cos task start</code> へ渡す</li><li><code>--retry-of &lt;sN&gt;</code>：止まった <code>sN</code> の次の候補を選び <code>cos task start --retry-of</code> で記録する（<code>--role</code> を省くと <code>sN</code> の役割）</li><li>呼び出し元がタスクのタブでない（オーケストレーターのタブなど）：<code>not_task_tab</code>（2）で何も開かない</li><li>同じタブに同じ名前のペインがあれば <code>review-2:claude</code></li><li><code>--agent</code> を付ければ <code>routing.toml</code> は読まない</li><li>Herdr App のペインには <code>HERDR_PANE_ID</code> がなく <code>HC_TERMINAL_ID</code> だけがある：その端末から呼び出し元のペインを引く どちらもない（Herdr App の外）ときは <code>herdr_unavailable</code> で止め 端末の <code>cos task start --role</code> を示す</li><li>ワーカーは hc の子にならない（<code>hc wait --children</code> は使えず 結果の <code>placement.terminal</code> を <code>hc wait &lt;端末&gt;</code> で待ってから <code>status</code> で確かめる） 向きは Herdr App のレイアウトが決める</li><li>孫ワーカーはタスクの依頼に書かれたときだけ</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="ワーカーを起動する のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>役割ごとの候補・<code>differ_from</code>・<code>[fallback] max_chain</code></td><td><code>routing.toml</code></td></tr>
         <tr><td>委任の手順（起動・返却・待ち合わせ・切り替え）</td><td><code>herdr-cos --skill</code></td></tr>
         <tr><td>利用者が足す委任の決まり（任意）</td><td><code>delegation.md</code></td></tr>
         <tr><td>ワーカーに読ませないもの：作業フォルダより上の作業場所のルール</td><td><code>cos task start</code>（コア）</td></tr>
+        <tr><td>ワーカーが最初の指示で読む決まり（任意）</td><td><code>~/COS/AGENTS.task.md</code>・<code>~/COS/projects/&lt;slug&gt;/AGENTS.task.md</code></td></tr>
         <tr><td>独立した検証は別エージェントで行う</td><td><code>~/COS/AGENTS.md</code></td></tr>
       </tbody></table></div>
     </div>
@@ -491,8 +496,8 @@ chief-of-staff/fix-login [active] 2/5 実装中 — タブ fix-login
    &quot;progress&quot;: {&quot;done&quot;: 2, &quot;total&quot;: 5, &quot;note&quot;: &quot;実装中&quot;},
    &quot;tab&quot;: {&quot;id&quot;: &quot;tb…&quot;, &quot;name&quot;: &quot;fix-login&quot;},
    &quot;sessions&quot;: [{&quot;id&quot;: &quot;s1&quot;, &quot;role&quot;: &quot;lead&quot;, &quot;agent&quot;: &quot;claude&quot;, &quot;running&quot;: true,
-     &quot;live&quot;: {&quot;terminal&quot;: &quot;t7&quot;, &quot;pane&quot;: &quot;p…&quot;, &quot;name&quot;: null, &quot;state&quot;: &quot;working&quot;}}, …]}]}</code></pre>
-      <ul class="note uc-notes"><li>一覧に出るのは <code>planned</code>・<code>active</code>・<code>waiting</code> のタスク（旧形式の <code>legacy</code> は除く）</li><li>Herdr App を読めない：<code>host: null</code>・<code>live: null</code> でコアの記録だけ</li><li>● 稼働中（セッションのロックあり）○ 終了 ペインが残っていれば状態も出る</li><li>依頼と返却の正本は <code>brief.md</code>・<code>report.md</code></li></ul>
+     &quot;live&quot;: {&quot;terminal&quot;: &quot;t7&quot;, &quot;pane&quot;: &quot;p…&quot;, &quot;name&quot;: &quot;lead:claude&quot;, &quot;state&quot;: &quot;working&quot;}}, …]}]}</code></pre>
+      <ul class="note uc-notes"><li><code>live.name</code> は端末ラベル <code>cos.pane</code> から読む</li><li>ワーカーの待ち合わせ：<code>hc wait &lt;端末&gt;</code> が戻ったら <code>running</code>・<code>live.state</code> を確かめる（<code>running: false</code> なら終了 <code>blocked</code>・<code>error</code> なら止まっている）</li><li>一覧に出るのは <code>planned</code>・<code>active</code>・<code>waiting</code> のタスク（旧形式の <code>legacy</code> は除く）</li><li>Herdr App を読めない：<code>host: null</code>・<code>live: null</code> でコアの記録だけ</li><li>● 稼働中（セッションのロックあり）○ 終了 ペインが残っていれば状態も出る</li><li>依頼と返却の正本は <code>brief.md</code>・<code>report.md</code></li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="状態を確かめる のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>返却を完了条件と照合してから 結論から簡潔に報告</td><td><code>~/COS/AGENTS.md</code></td></tr>

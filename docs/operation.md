@@ -163,6 +163,8 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 - コアは起動ごとに会話 ID を記録する（claude・pi は起動前に ID を決めて渡す codex は終了後にセッションログから照合する antigravity は未対応）
 - `cos task resume` は同じ役割の直前のセッションが同じエージェントで会話 ID を持っていれば その会話を続ける（claude `--resume`・pi `--session-id`・codex `codex resume`）
 - 続けられないときは新しく起動し 最初の指示に再開であること・前のセッション ID・`progress.note`・`report.md` の内容を入れる
+- 会話 ID があってもエージェントの保存先に会話がなければ 新しい会話で起動し `warnings[]` に `conversation_missing` を出す（端末にも 1 行）
+- 再開したリードのペインは `lead:<エージェント>` と名付ける 止まった旧リードのペインは閉じない
 - `herdr-cos task resume` の結果の `resume{from, conversation, agent}` がどちらになったかを示す
 
 ## Orca との違い
@@ -186,10 +188,8 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 
 ## 未検証事項
 
-段 0 で確かめた（`pane.split` の返り値・`cos task start` で包んだエージェントの認識・claude と pi のルールの除外・claude の会話 ID）以外で 実機の通し確認で確かめること
+段 0 と段 7 の通し確認（claude で リードのペインからの `worker start`・`status` の名前・`hc wait`・`task resume` の会話の継続・ルールの除外・二重起動）以外で 確かめること
 
-- リードが自分のペインから（`HERDR_PANE_ID` なしで）`herdr-cos worker start` を実行して分割できるか（段 7 では SSH で `HERDR_PANE_ID` を補って確認した）
-- `herdr-cos status` の `live.name` にラベル `cos.pane` の名前が出るか
-- `herdr-cos task resume` で claude・codex・pi の会話が続くか（pi はモデルが前の会話を覚えているか）
-- Herdr App でタブ・ペインを閉じたあと `cos task show` の `running` が `false` になるか
+- `herdr-cos task resume` で codex・pi の会話が続くか（pi はモデルが前の会話を覚えているか）
+- Herdr App でタブを閉じたセッションは `running: false` になるが `ended_at` は `null` のまま残る これを記録で閉じるか
 - Herdr App 内で起動したエージェントのログ取込と hook・MCP の動作
