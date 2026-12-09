@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { tabClosed, taskClean, taskDoneClose, workerClose } from "../lib/close.js";
 import { errorResult } from "../lib/herdr-cos.js";
+import { taskSendBack } from "../lib/send-back.js";
 import { resumable, status, statusSummary } from "../lib/status.js";
 import { taskWait } from "../lib/wait.js";
 import { approvalOf, buildCliArgs, resumableRows } from "../mod-logic.js";
@@ -92,6 +93,19 @@ describe("task done --close", () => {
       assert.deepEqual([err.error.code, err.exit, err.sessions.map((s) => s.id)], ["working", 4, [id]]);
       assert.deepEqual([f.did(), f.core("done")], [[], []]);
     }
+  });
+
+  it("does not close a running session that reports no state, and says how to go on", async () => {
+    const f = setup({ spaces: window(null) });
+    const err = await failure(taskDoneClose(f.deps, "t1", { project: "demo" }));
+    assert.deepEqual([err.error.code, err.exit, err.sessions.map((s) => [s.id, s.terminal])], ["state_unknown", 4, [["s1", "tL"]]]);
+    assert.match(err.error.hint, /hc read tL.*\/exit/);
+    const g = setup({ spaces: window("idle", null) });
+    assert.equal((await failure(workerClose(g.deps, "s2", { task: "t1", project: "demo" }))).error.code, "state_unknown");
+    assert.deepEqual([f.did(), g.did(), f.core("done")], [[], [], []]);
+    // Its CLI has ended: what is left is a shell, which never reports a state.
+    const ended = setup({ spaces: window(null), task: { sessions: [session("s1", "lead", "tL", { running: false })] } });
+    assert.equal((await taskDoneClose(ended.deps, "t1", { project: "demo" })).close.closed, true);
   });
 
   it("goes on without a tab, and reports a session that does not stop", async () => {
@@ -211,6 +225,30 @@ describe("a tab closed by hand", () => {
     assert.deepEqual(f.core("done"), []);
   });
 
+  it("is decided by the latest lead's terminal alone", async () => {
+    // The worker's pane was closed by hand, then the lead's shell ended by itself.
+    const exited = setup({ spaces: without("tb1"), reasons: { tL: "exited" } });
+    assert.equal((await tabClosed(exited.deps, opts)).reason, "not_closed_by_hand");
+    // The worker's pane was moved to another tab, and only that tab was closed.
+    const worker = setup({ task: { sessions: [session("s1", "lead", "tL", { running: false }), session("s2", "impl", "tW")] } });
+    assert.equal((await tabClosed(worker.deps, { project: "demo", terminal: ["tW"] })).reason, "no_task");
+    assert.deepEqual([exited.core("done"), worker.core("done")], [[], []]);
+    // A worker moved out of the task's tab does not hide that the tab was closed.
+    const moved = without("tb1");
+    moved[0].tabs[0].terminals.push(pane("tW"));
+    assert.deepEqual(closedTabs(readTabs(live(window())), live(moved)).map((t) => t.terminals), [["tL", "tS"]]);
+  });
+
+  it("is still recorded after worker close", async () => {
+    const f = setup();
+    const before = readTabs(live(f.state.spaces));
+    await workerClose(f.deps, "s2", { task: "t1", project: "demo" });
+    const then = readTabs(live(f.state.spaces), before);
+    f.state.spaces[0].tabs = f.state.spaces[0].tabs.filter((t) => t.id !== "tb1");
+    const [tab] = closedTabs(then, live(f.state.spaces));
+    assert.equal((await tabClosed(f.deps, { project: "demo", terminal: tab.terminals })).recorded, true);
+  });
+
   it("is not recorded a second time when a command closed it", async () => {
     const f = setup();
     let watcher;
@@ -282,5 +320,63 @@ describe("task wait", () => {
   it("says so when time runs out", async () => {
     const { out } = await run([working]);
     assert.deepEqual([out.timed_out, out.tasks, out.pending.map((t) => t.id)], [true, [], ["t1"]]);
+  });
+});
+
+describe("task send-back", () => {
+  const MESSAGE = "# テストが足りない\n\n境界値も確かめる\n";
+  /** A core whose task keeps its status; the lead runs unless stopped, and again once a pane or tab started it. */
+  const core = (over = {}) => {
+    const state = { status: "waiting", running: true, note: "報告済み", ...over };
+    const f = makeFakes({
+      spaces: window(),
+      core: (args) => {
+        const key = args.slice(0, 2).join(" ");
+        const value = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
+        if (key === "project show") return projectReply("demo");
+        if (key === "task resume") return { schema: "cos.launch-plan/1", ok: true, resume: { from: "s1", conversation: true }, record: { agent: "claude" } };
+        if (key === "task update") {
+          state.status = value("--status") ?? state.status;
+          state.note = value("--note") ?? state.note;
+        }
+        const started = f.calls.herdr.some((c) => c[1] === "pane.split");
+        if (started) state.status = "active";
+        const sessions = [session("s1", "lead", "tL", { running: state.running }), ...(started ? [session("s3", "lead", "tN")] : [])];
+        return taskReply("t1", "demo", { status: state.status, progress: { note: state.note }, sessions });
+      },
+    });
+    f.sent = [];
+    f.deps.hcSend = async (...a) => f.sent.push([...a, state.status]);
+    f.deps.readMessage = async () => MESSAGE;
+    f.deps.cwd = "/work";
+    return { ...f, task: state };
+  };
+  const opts = { project: "demo", messageFile: "back.md" };
+
+  it("makes the task active, keeps the point and sends to the running lead, so wait waits again", async () => {
+    const f = core();
+    const out = await taskSendBack(f.deps, "t1", opts);
+    assert.deepEqual([out.delivered, out.session, f.task.note], ["sent", "s1", "差し戻し: テストが足りない"]);
+    const [[terminal, text, status]] = f.sent;
+    assert.deepEqual([terminal, status], ["tL", "active"]);
+    assert.match(text, /境界値も確かめる/);
+    assert.equal((await taskWait(f.deps, ["t1"], { project: "demo", timeout: 0 })).timed_out, true);
+  });
+
+  it("resumes a stopped lead with the message", async () => {
+    const f = core({ running: false });
+    const out = await taskSendBack(f.deps, "t1", { ...opts, note: "境界値" });
+    assert.deepEqual([out.delivered, out.session, f.sent, f.task.note], ["resumed", "s3", [], "差し戻し: 境界値"]);
+    const { argv } = JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]);
+    assert.equal(argv[argv.indexOf("--prompt-file") + 1], "/work/back.md");
+  });
+
+  it("puts the task back to waiting when the message cannot be sent", async () => {
+    const f = core();
+    f.deps.hcSend = async () => {
+      throw new Error("blocked");
+    };
+    assert.equal((await failure(taskSendBack(f.deps, "t1", opts))).error.code, "send_failed");
+    assert.deepEqual([f.task.status, f.task.note], ["waiting", "報告済み"]);
   });
 });

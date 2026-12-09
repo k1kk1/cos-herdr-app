@@ -14,6 +14,7 @@ herdr-cos task open <task> [--project <slug>] # タブ <task> で cos task start
 herdr-cos task new [<task>] --project <slug> [--title <題名>] [--repo <name>]... [--base <ref>] [--brief <file>]
 herdr-cos task resume <task> [--project <slug>]  # 止まったリードを cos task resume で再開（稼働中なら選ぶだけ）。完了・片付け後も同じ
 herdr-cos task wait [<task>...] [--project <slug>] [--timeout <秒>]   # 確認待ち・リードの終了や中断・入力待ちになるまで待つ
+herdr-cos task send-back <task> --message-file <file> [--note <要点>] [--project <slug>]   # 足りない点をリードに戻す
 herdr-cos task done <task> [--project <slug>] [--note <文>]   # cos task done。タブは閉じずに示すだけ
 herdr-cos task done <task> --close            # 作業中のものがなければタブを閉じてから完了を記録
 herdr-cos task clean <task> [--project <slug>] [--yes] [--keep-branch] [--force]   # 確認してタブを閉じ、worktree と取り込み済みブランチを消す
@@ -64,8 +65,10 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 | 場面 | 動き |
 | --- | --- |
 | `task wait` | 3 秒ごとに `cos task show` とペインの状態を読み、どれかのタスクが次のどれかになったら戻る：`waiting`（確認待ち）・`lead_stopped`（リードが終わった）・`lead_interrupted`（リードが中断した）・`lead_blocked`（リードが入力待ち、hc の `blocked`）・`tab_closed`（タブが手で閉じられて完了）・`finished`（それ以外の完了・中止・片付け済み）。既にそうならすぐ戻る。時間切れは `timed_out: true`（終了コード 0）。`<task>` を省くと、呼んだ時点で `active`・`waiting` のタスクすべて。待っている間に起きた中断は、手で閉じた記録が間に合うよう 15 秒続いてから返す |
+| `task send-back` | リードが動いていれば、タスクを `active` に戻して要点を `events` に残してから、リードの端末へ `hc send` で送る（送れなければ `waiting` に戻して `send_failed`（1））。止まっていれば `cos task resume --prompt-file` で再開して渡し、新しいセッションが記録されるのを最大 15 秒待つ。戻ったときには `active` なので、続けて `task wait` で待てる。要点は `--note`、なければファイルの 1 行目 |
 | 閉じる対象 | プロジェクトのスペースにあるタスクのタブ（タブ名がタスク ID か、中の端末がこのタスクの `cos task start\|resume` で起動したもの）と、コアが稼働中とするセッションのペインだけ。`orchestrator` という名前のタブと、オーケストレーターのロックの pid がある端末のタブは、どの場合も対象にしない |
-| 対象の中に `working` のペインがある | 何も閉じず、何も記録せずに `working`（4）で止め、`sessions[]` にどれかを返す。状態を出さないプログラムは作業中とみなさない |
+| 対象の中に `working` のペインがある | 何も閉じず、何も記録せずに `working`（4）で止め、`sessions[]` にどれかを返す |
+| 稼働中のセッションのペインが状態を出していない | 作業中かもしれないので、何も閉じずに `state_unknown`（4）で止め、`sessions[]` と、手が空いているのを確かめて CLI を終わらせる方法（`hint`）を返す。CLI が終わってシェルだけになっていれば閉じる |
 | 実行しているペイン自身が対象 | `own_pane`（2）で止める（閉じると自分も終わるため） |
 | `task done --close` | タブを閉じ、全セッションのロックが外れるのを最大 10 秒待ってから `cos task done`。外れなければ記録せずに `still_running`（4）。稼働中のセッションのペインがこの画面になければ、何も閉じずに `not_in_window`（4）。タブがなければ記録だけする。worktree とブランチは残す |
 | `worker close` | そのセッションのペインを閉じる。リードは対象外（2）。終わったワーカーが残したシェルは、タスクのタブにあるときだけ閉じる。ペインがもうなければ `closed: false`（0） |
@@ -83,7 +86,7 @@ Mod の見張り（`herdr-cos setup` がレイアウトに置く）は、タス�
 | リードだけが終わった・ペインだけ閉じた（タブは残っている） | 記録しない（リードが途中なら中断） |
 | スペースごと消えた（最後のタブを閉じたときを含む）・Herdr App の終了・再起動・hc の停止・見張りが動いていない間 | 記録しない（中断） |
 
-見張りは、タブの一覧が変わるたびに前の一覧と比べ、2 秒後にもスペースが残っているかを確かめてから `herdr-cos task tab-closed` を呼びます。どのタスクのタブかは、タブの中にあった端末の番号と `task.json` のセッションの `host_env.HC_TERMINAL_ID` で決めます（タブ名は使いません）。端末が閉じられて終わったか（`hc get` の `reason: killed`）も確かめます。
+見張りは、タブの一覧が変わるたびに前の一覧と比べ、2 秒後にもスペースが残っているかを確かめてから `herdr-cos task tab-closed` を呼びます。判定に使うのは、そのタスクのいちばん新しいリードの端末（`task.json` の `host_env.HC_TERMINAL_ID`）だけです。それが消えたタブの中にあり、閉じられて終わっていて（`hc get` の `reason: killed`）、コマンドが閉じた印がないときに完了とします。タブ名とワーカーの端末は見ません。
 
 ## ワーカーのペインと状態の一覧
 

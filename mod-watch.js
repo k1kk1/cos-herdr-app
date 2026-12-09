@@ -40,9 +40,10 @@ export function closedTabs(before, live) {
   if (!before || !now) return [];
   const spaces = new Set((live.spaces ?? []).map((s) => s.id));
   const shown = new Set((live.panes ?? []).map((p) => p.terminal));
-  return [...before.values()].filter(
-    (t) => !now.has(t.id) && spaces.has(t.space) && t.terminals.length > 0 && !t.terminals.some((x) => shown.has(x)),
-  );
+  return [...before.values()]
+    .filter((t) => !now.has(t.id) && spaces.has(t.space))
+    .map((t) => ({ ...t, terminals: t.terminals.filter((x) => !shown.has(x)) })) // a pane moved elsewhere is not closed
+    .filter((t) => t.terminals.length > 0);
 }
 
 /** `herdr-cos` arguments that record a tab closed by hand. */

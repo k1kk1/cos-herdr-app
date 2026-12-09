@@ -80,6 +80,7 @@
 | `herdr-cos task open <task>` | `cos task show --json` | プロジェクトのスペースにタブを作りリードを起動 同名タブ・稼働中のリードがあれば選ぶだけ |
 | `herdr-cos task resume <task>` | `cos task show --json` → `cos task resume --role lead --print --json` | リードが稼働中ならそのタブを選ぶだけ 止まっていればタスクのタブ（あれば中のペインを分割 なければ `tab.new`）で `cos task resume <task> --role lead` |
 | `herdr-cos task wait [<task>...]` | `cos task show --json` を繰り返す | `herdr-app ls` を読むだけ 確認待ち・リードの終了や中断・入力待ち・完了で戻る |
+| `herdr-cos task send-back <task> --message-file <file>` | `cos task show --json` → `cos task update --status active --note` 止まっていれば `cos task resume --prompt-file` | 動いているリードの端末へ `hc send` 止まっていれば `task resume` と同じ |
 | `herdr-cos worker close <sN>` | `cos task show --json` | そのワーカーのペインを `pane.close` 作業中なら閉じない リードは対象外 |
 | `herdr-cos worker start --role <役割>` | `cos task show --json` → `cos task start --print --json` | 呼び出し元のペイン（`HC_TERMINAL_ID` から `herdr-app ls` で引く `HERDR_PANE_ID` があればそれ）を `pane.split` で分割し `cos task start --role <役割> --agent <a> --parent $COS_SESSION` を起動 ペイン名は `<役割>:<エージェント>` 同じ役割が稼働中ならそのペインを選ぶだけ（`--new` で `impl-2` などとして並べる） `--prompt-file`・`--retry-of` は `cos task start` へそのまま渡す 呼び出し元がタスクのタブでなければ何も開かない |
 | `herdr-cos status` | `cos task list --json`・`cos task show --json` | `herdr-app ls` を読み セッションの `host_env` のペインと突き合わせる |
@@ -102,7 +103,7 @@
 2. タスクを作る：オーケストレーターが `herdr-cos task new <task> --brief brief.md` を実行し タブ `<task>` でリードが worktree で起動する
 3. ワーカーが動く：リードが `herdr-cos worker start --role impl` などを実行し タブ内のペイン `impl:codex` でワーカーが動く ワーカーは `cos task update --progress`・`--report` で進み具合と返却を記録する
 4. リードが報告する：受け取り終えたワーカーを `herdr-cos worker close <sN>` で閉じ 報告を書いて `cos task update --status waiting --report <パス>` を実行する
-5. 待って確かめる：オーケストレーターが `herdr-cos task wait <task>` で待ち 戻ったら報告と `brief.md` の完了の条件を照らし合わせる 足りなければ `cos task update --status active --note "差し戻し: …"` で記録し `hc send` でリードに戻す
+5. 待って確かめる：オーケストレーターが `herdr-cos task wait <task>` で待ち 戻ったら報告と `brief.md` の完了の条件を照らし合わせる 足りなければ `herdr-cos task send-back <task> --message-file <file>` でリードに戻し もう一度待つ
 6. 完了する：`herdr-cos task done <task> --close` でタブを閉じて `done` を記録する
 7. 片付ける：取り込みが済んだら `herdr-cos task clean <task>` で計画を確かめ 承認して worktree とブランチを消す
 8. 再開する：`herdr-cos task resume <task>` で同じエージェントの直前の会話を続ける（中断・完了・片付けのあとのどれでも 会話 ID がなければ進み具合のメモと前の報告を最初の指示に入れて新しく起動する）
@@ -116,7 +117,8 @@
 | `reports/<セッション>-<役割>-<回数>.md` | 書くたびに新しい番号で そのセッション自身 | リードの報告はオーケストレーター ワーカーの報告はリード |
 
 - `task.json` の `report` はリードの最新の報告 ワーカーの報告は `sessions[].report` 過去の分は `events`
-- 差し戻しの指示はリードの会話に送り 要点を `cos task update --note` で `events` に残す
+- 差し戻しは `herdr-cos task send-back` がリードの会話に送り 要点を `events` に残す（再開して渡したときは `briefs/` にも控えが残る）
+- ワーカーが判断に困ったとき：報告に書いて `cos task update --note "判断待ち: …"` で止まり リードが `hc send` で答える（`--status waiting` はリードだけが使う）
 - 連絡は端末を指定した `hc send` を使い コアは連絡を中継しない
 - 会話の記憶は `cos schedule` の定期実行と hook で取り込まれ worktree は作業場所の配下なので同じ project scope に入る
 

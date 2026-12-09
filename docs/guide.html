@@ -211,7 +211,7 @@ table.rules td:first-child { width: 58%; }
     </tbody></table></div>
   <ul class="note uc-notes">
     <li>パレット「COS: プロジェクト・タスクを開く／作る／再開する／片付ける…」→ ダイアログで 6 操作（プロジェクトを開く・作る タスクを開く・作る・再開する・片付ける）</li>
-    <li>端末から：<code>herdr-cos task resume</code>・<code>worker start</code>・<code>worker close</code>・<code>status</code>・<code>task wait</code>・<code>task done</code>・<code>task clean</code>・<code>routing</code>・<code>config check</code>・<code>--skill</code></li>
+    <li>端末から：<code>herdr-cos task resume</code>・<code>worker start</code>・<code>worker close</code>・<code>status</code>・<code>task wait</code>・<code>task send-back</code>・<code>task done</code>・<code>task clean</code>・<code>routing</code>・<code>config check</code>・<code>--skill</code></li>
     <li>全体用タスク（<code>--global</code>）は扱わない</li>
   </ul>
   <h3>セットアップ</h3>
@@ -479,8 +479,10 @@ herdr-cos task wait fix-login --project chief-of-staff --timeout 540 --json
  └─ → tasks[].event: waiting
 報告と brief.md の完了の条件を照らし合わせる
  ├─ 満たす    ：herdr-cos task done fix-login --close
- └─ 足りない  ：cos task update fix-login --status active --note &quot;差し戻し: …&quot;
-                hc send t7 &quot;足りない点と求める結果&quot;  → もう一度 task wait</code></pre>
+ └─ 足りない  ：herdr-cos task send-back fix-login --message-file back.md
+                ├─ status: active・events に要点
+                ├─ リード稼働中：リードの端末へ送る
+                └─ 停止中：再開して最初の指示で渡す  → もう一度 task wait</code></pre>
       <ul class="note uc-notes"><li>戻る条件：<code>waiting</code>・<code>lead_stopped</code>・<code>lead_interrupted</code>・<code>lead_blocked</code>・<code>tab_closed</code>・<code>finished</code></li><li>既にそうなっていればすぐ戻る</li><li>時間切れ：<code>timed_out: true</code></li><li>タスクを省く：いま <code>active</code>・<code>waiting</code> のすべて</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="完了を待って確かめる のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
@@ -515,7 +517,7 @@ tasks/fix-login/task.json             status: active → waiting・report: repor
 
 herdr-cos task done fix-login        （--close なし）
  └─ cos task done を記録し タブは示すだけ（リード稼働中は conflict 4）</code></pre>
-      <ul class="note uc-notes"><li>確認の入力は求めない</li><li>タブがもうない：記録だけする</li><li>ロックが外れない：記録せずに <code>still_running</code>（4）とセッションを返す</li><li>自分のペインがあるタブ：<code>own_pane</code>（2）で閉じない</li></ul>
+      <ul class="note uc-notes"><li>確認の入力は求めない</li><li>タブがもうない：記録だけする</li><li>ロックが外れない：記録せずに <code>still_running</code>（4）とセッションを返す</li><li>稼働中で状態が分からない：<code>state_unknown</code>（4）で閉じず 終わらせ方を返す</li><li>自分のペインがあるタブ：<code>own_pane</code>（2）で閉じない</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="完了にして閉じる のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>報告を確かめてから終える</td><td><code>skill/orchestrator.md</code></td></tr>
@@ -544,7 +546,7 @@ tasks/fix-login/worktrees/… 変化なし（worktree・ブランチは残る）
       <pre class="code-block"><code>見張り（Mod）：タブの一覧の差分で気づく
  ├─ スペースは残り タブだけ消えた → 2 秒後にもう一度確かめる
  └─ herdr-cos task tab-closed --project chief-of-staff --terminal t7 …
-      ├─ 端末の番号 = task.json の host_env → タスク fix-login
+      ├─ いちばん新しいリードの端末が消えたタブにある → タスク fix-login
       └─ cos task done fix-login --closed-by tab
            → status: done・events に closed_by: tab</code></pre>
       <ul class="note uc-notes"><li>確認は出さない 作業中でも完了にする</li><li>完了にしない（中断）：リードだけ終わった・ペインだけ閉じた・スペースごと閉じた・Herdr App の終了・再起動・見張りが動いていない間</li><li><code>task done --close</code>・<code>task clean</code> が閉じたタブは二重に記録しない</li><li>戻す：<a href="#uc-task-resume">タスクを再開する</a></li></ul>
@@ -578,7 +580,7 @@ tasks/fix-login/worktrees/… 変化なし</code></pre>
  │    端末は [y/N] パレットはダイアログ --yes で省く
  ├─ herdr-app do tab.close {id: fix-login のタブ}
  └─ cos task clean fix-login --yes --json → status: cleaned</code></pre>
-      <ul class="note uc-notes"><li>止まる理由：<code>status</code>（<code>done</code> でない）・<code>running</code>（リードかワーカーが稼働中）・<code>dirty</code>（未コミット）・<code>unmerged</code>（未マージ）</li><li><code>--force</code>：<code>dirty</code>・<code>unmerged</code> だけ無視 未マージのブランチは残る</li><li><code>--keep-branch</code>：取り込み済みのブランチも残す</li><li>取り込み済みかは <code>repos/&lt;repo&gt;</code> の今の HEAD で決まる</li><li>タブを閉じたあとでコアが失敗：その結果を出す</li></ul>
+      <ul class="note uc-notes"><li>止まる理由：<code>status</code>（<code>done</code> でない）・<code>running</code>（リードかワーカーが稼働中）・<code>dirty</code>（未コミット）・<code>unmerged</code>（未マージ）</li><li><code>--force</code>：<code>dirty</code>・<code>unmerged</code> だけ無視 コミットは失わない（未マージのブランチは残る どのブランチにもないコミットは <code>-detached</code> に退避）</li><li><code>--keep-branch</code>：取り込み済みのブランチも残す</li><li>取り込み済みかは <code>repos/&lt;repo&gt;</code> の今の HEAD で決まる</li><li>タブを閉じたあとでコアが失敗：その結果を出す</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを片付ける のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>片付けは承認を得てから</td><td><code>skill/orchestrator.md</code></td></tr>
@@ -593,7 +595,7 @@ tasks/fix-login/worktrees/… 変化なし</code></pre>
   task.json                   status: done → cleaned
   brief.md・briefs/・reports/ 残る
   worktrees/chief-of-staff/   − 削除
-repos/chief-of-staff/         残る（ブランチ task/fix-login は − 削除）</code></pre>
+repos/chief-of-staff/         残る（cos が作ったブランチ task/fix-login は − 削除）</code></pre>
     </div>
   </div>
 </section>
@@ -712,7 +714,7 @@ repos/chief-of-staff/         残る（ブランチ task/fix-login は − 削�
   <div class="section-heading"><span class="section-number">14</span><h2 id="handoff-t">依頼と報告の受け渡し</h2></div>
   <p><strong>依頼も報告もタスクフォルダのファイルで渡し 上書きしない</strong></p>
   <figure class="mem-fig" style="margin-top:14px"><svg class="mem" viewBox="0 0 900 250" role="img" aria-label="オーケストレーターは brief.md でリードに頼み リードは briefs のファイルでワーカーに頼む 報告は reports のファイルで逆向きに返る"><defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mem-arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs><rect class="mem-box" x="10" y="70" width="170" height="100" rx="6"/><text class="mem-h" x="22" y="92">オーケストレーター</text><text class="mem-s" x="22" y="112">頼む・照らし合わせる</text><text class="mem-s" x="22" y="130">差し戻す</text><rect class="mem-box" x="365" y="70" width="170" height="100" rx="6"/><text class="mem-h" x="377" y="92">リード</text><text class="mem-s" x="377" y="112">進める・分ける</text><text class="mem-s" x="377" y="130">受け取って確かめる</text><rect class="mem-box" x="720" y="70" width="170" height="100" rx="6"/><text class="mem-h" x="732" y="92">ワーカー</text><text class="mem-s" x="732" y="112">担当だけを行う</text><rect class="mem-entry" x="200" y="8" width="145" height="62" rx="6"/><text class="mem-h" x="212" y="30">brief.md</text><text class="mem-s" x="212" y="50">最初の依頼 1 回だけ</text><rect class="mem-entry" x="548" y="8" width="160" height="62" rx="6"/><text class="mem-h" x="560" y="30">briefs/s2-impl.md</text><text class="mem-s" x="560" y="50">担当の依頼の控え</text><rect class="mem-store" x="184" y="172" width="178" height="62" rx="6"/><text class="mem-h" x="196" y="194">reports/s1-lead-1.md</text><text class="mem-s" x="196" y="214">差し戻し後は -2</text><rect class="mem-store" x="538" y="172" width="180" height="62" rx="6"/><text class="mem-h" x="550" y="194">reports/s2-impl-1.md</text><text class="mem-s" x="550" y="214">sessions[].report</text><line class="mem-line" x1="180" y1="95" x2="361" y2="95" marker-end="url(#ah3)"/><line class="mem-line" x1="535" y1="95" x2="716" y2="95" marker-end="url(#ah3)"/><line class="mem-line" x1="365" y1="145" x2="184" y2="145" marker-end="url(#ah3)"/><line class="mem-line" x1="720" y1="145" x2="539" y2="145" marker-end="url(#ah3)"/><text class="mem-s" x="212" y="112">task new --brief</text><text class="mem-s" x="545" y="112">worker start --prompt-file</text><text class="mem-s" x="196" y="162">task update --status waiting</text><text class="mem-s" x="562" y="162">task update --report</text></svg><figcaption>上の段が依頼 下の段が報告 <code>task.json</code> の <code>report</code> はリードの最新を指す</figcaption></figure>
-  <ul class="note uc-notes"><li>ワーカーの最初の指示に <code>brief.md</code> の本文は入らない（背景としてパスだけ 担当の依頼がないときだけ本文）</li><li>差し戻し：<code>hc send</code> で会話に送り 要点を <code>cos task update --note</code> で残す</li><li>過去の報告：<code>task.json</code> の <code>events</code> を順にたどる</li></ul>
+  <ul class="note uc-notes"><li>ワーカーの最初の指示に <code>brief.md</code> の本文は入らない（背景としてパスだけ 担当の依頼がないときだけ本文）</li><li>差し戻し：<code>herdr-cos task send-back --message-file</code> でリードに渡し 要点は <code>events</code> に残る</li><li>ワーカーの判断待ち：報告と <code>cos task update --note</code> に書いて止まり リードが答える</li><li>過去の報告：<code>task.json</code> の <code>events</code> を順にたどる</li></ul>
 </section>
 
 <section class="section" id="rule-map" aria-labelledby="rule-map-t">
@@ -738,7 +740,8 @@ repos/chief-of-staff/         残る（ブランチ task/fix-login は − 削�
     <tr><td>ワーカーの報告でタスクの <code>report</code> を変えない</td><td><code>cos task update</code></td><td>コマンドが強制</td></tr>
     <tr><th scope="rowgroup" rowspan="2">完了の待ち合わせ</th><td rowspan="2">オーケストレーター</td><td rowspan="2"><code>herdr-cos task wait</code></td><td>戻った理由ごとの次の動き</td><td><code>skill/orchestrator.md</code></td><td>最初の指示</td></tr>
     <tr><td>戻る条件</td><td><code>herdr-cos task wait</code></td><td>コマンドが強制</td></tr>
-    <tr><th scope="rowgroup" rowspan="2">照合と差し戻し</th><td rowspan="2">オーケストレーター</td><td rowspan="2"><code>cos task show・cos task update・hc send</code></td><td>完了の条件を成果物で確かめる 足りなければ記録して戻す</td><td><code>skill/orchestrator.md</code>・<code>~/COS/AGENTS.md</code></td><td>最初の指示・自動で読む</td></tr>
+    <tr><th scope="rowgroup" rowspan="3">照合と差し戻し</th><td rowspan="3">オーケストレーター</td><td rowspan="3"><code>cos task show・herdr-cos task send-back</code></td><td>リードに届ける <code>active</code> に戻す 要点を残す 止まっていれば再開する</td><td><code>herdr-cos task send-back</code></td><td>コマンドが強制</td></tr>
+    <tr><td>完了の条件を成果物で確かめる 足りなければ戻す</td><td><code>skill/orchestrator.md</code>・<code>~/COS/AGENTS.md</code></td><td>最初の指示・自動で読む</td></tr>
     <tr><td>案件ごとの検証</td><td><code>~/COS/projects/&lt;slug&gt;/AGENTS.md</code></td><td>自動で読む</td></tr>
     <tr><th scope="rowgroup" rowspan="2">ワーカーを閉じる</th><td rowspan="2">リード</td><td rowspan="2"><code>herdr-cos worker close</code></td><td>受け取り終えてから閉じる</td><td><code>skill/lead.md</code></td><td>最初の指示</td></tr>
     <tr><td>作業中は閉じない リードは対象外</td><td><code>herdr-cos worker close</code></td><td>コマンドが強制</td></tr>

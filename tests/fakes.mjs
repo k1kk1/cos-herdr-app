@@ -141,6 +141,7 @@ export function makeFakes(init = {}) {
     readFile,
     ...closing,
     stopWaitMs: 0,
+    sessionWaitMs: 0,
     cosBin: "cos",
     homeDir: "/home/u",
     now: () => new Date(2026, 11, 9),
