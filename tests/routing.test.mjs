@@ -16,7 +16,6 @@ import {
   routingCommand,
   routingPath,
   shapeProblems,
-  skillText,
 } from "../lib/routing.js";
 import { errorReply, taskReply } from "./fakes.mjs";
 
@@ -285,16 +284,20 @@ describe("CLI", () => {
     assert.equal(out.fallback.max_chain, 3);
   });
 
-  it("--skill prints SKILL.md and the user's delegation.md", async () => {
-    const { deps } = makeDeps({ files: { [`${HOME}/.config/herdr-app/cos/delegation.md`]: "# 自分の決まり\n" } });
-    const skillPath = join(here, "..", "skill", "SKILL.md");
+  it("--skill prints the role's guide, then the user's delegation.md", async () => {
+    const { deps } = makeDeps();
     deps.readFile = async (p) =>
-      p === skillPath ? readFileSync(p, "utf8") : p.endsWith("delegation.md") ? "# 自分の決まり\n" : null;
-    const res = await capture(["--skill"], deps);
-    assert.equal(res.code, 0, res.err);
-    assert.match(res.out, /herdr-cos worker start --role/);
-    assert.match(res.out, /# 自分の決まり/);
-    assert.equal((await skillText({ ...deps, readFile: async (p) => (p === skillPath ? "S\n" : null) })), "S\n");
+      p.endsWith("delegation.md") ? "# 自分の決まり\n" : p.includes("/skill/") ? readFileSync(p, "utf8") : null;
+    for (const [argv, title] of [
+      [["--skill"], "オーケストレーター"],
+      [["--skill", "--role", "lead"], "リード"],
+      [["--skill", "--role", "review"], "ワーカー"],
+    ]) {
+      const res = await capture(argv, deps);
+      assert.equal(res.code, 0, res.err);
+      assert.ok(res.out.startsWith(`# Herdr App での手順：${title}\n`), argv.join(" "));
+      assert.ok(res.out.endsWith("\n\n# 自分の決まり\n"));
+    }
   });
 
   it("--skill takes no other arguments", async () => {

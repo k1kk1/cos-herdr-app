@@ -1,5 +1,5 @@
 /**
- * Pure logic for the herdr-cos Mod dialog: the four operations, turning the
+ * Pure logic for the herdr-cos Mod dialog: the operations, turning the
  * form into `herdr-cos` arguments, finding node, running the CLI and reading
  * its JSON. The Mod holds no COS logic of its own; everything goes through
  * bin/herdr-cos.
@@ -12,6 +12,8 @@ export const OPERATIONS = [
   { key: "2", id: "project-new", label: "プロジェクトを作る", group: "project", verb: "new" },
   { key: "3", id: "task-open", label: "タスクを開く", group: "task", verb: "open" },
   { key: "4", id: "task-new", label: "タスクを作る", group: "task", verb: "new" },
+  { key: "5", id: "task-resume", label: "タスクを再開する", group: "task", verb: "resume" },
+  { key: "6", id: "task-clean", label: "タスクを片付ける", group: "task", verb: "clean" },
 ];
 
 /** Field labels per operation; `name` is the slug or the task ID. */
@@ -21,6 +23,8 @@ export function fieldsFor(opId) {
     case "project-new":
       return { name: "プロジェクト（slug）", project: null, title: null };
     case "task-open":
+    case "task-resume":
+    case "task-clean":
       return { name: "タスク ID", project: "プロジェクト（slug）", title: null };
     case "task-new":
       return { name: "タスク ID（省略時はタイトルから）", project: "プロジェクト（slug）", title: "タイトル" };
@@ -54,7 +58,7 @@ export function buildCliArgs(opId, fields) {
     args.push(name);
   } else {
     if (!project) return { ok: false, error: "プロジェクトの slug を入力してください" };
-    if (op.verb === "open" && !name) return { ok: false, error: "タスク ID を入力してください" };
+    if (op.verb !== "new" && !name) return { ok: false, error: "タスク ID を入力してください" };
     if (op.verb === "new" && !name && !title) return { ok: false, error: "タスク ID かタイトルを入力してください" };
     if (name) args.push(name);
     args.push("--project", project);
@@ -62,6 +66,40 @@ export function buildCliArgs(opId, fields) {
   }
   args.push("--json");
   return { ok: true, args };
+}
+
+/** Arguments that list what "タスクを再開する" offers. */
+export const RESUMABLE_ARGS = ["task", "resumable", "--json"];
+
+/** Rows for the resume list: the project's tasks (all when none is typed), in the CLI's order. */
+export function resumableRows(result, project) {
+  const want = trim(project);
+  return (Array.isArray(result?.tasks) ? result.tasks : [])
+    .filter((t) => !want || t.project === want)
+    .map((t) => ({
+      id: t.id,
+      project: t.project,
+      title: t.title && t.title !== t.id ? t.title : null,
+      note:
+        t.closed_by === "tab"
+          ? "手で閉じて完了"
+          : t.status === "cleaned"
+            ? "片付け済み"
+            : t.status === "done"
+              ? "完了"
+              : t.lead_interrupted
+                ? "中断"
+                : "停止中",
+    }));
+}
+
+/**
+ * The approval a result asks for: `task clean` without --yes changes nothing and
+ * returns its question. `args` runs the same command approved.
+ */
+export function approvalOf(result, args) {
+  if (result?.schema !== "herdr-cos.task-clean/1" || result.state !== "planned") return null;
+  return { question: String(result.question ?? ""), args: [...args.filter((a) => a !== "--json"), "--yes", "--json"] };
 }
 
 /**
@@ -137,6 +175,7 @@ export async function runCli({ exec, homeDir, binPath, args, timeout = 600000 })
 
 const LEAD = {
   started: "リードを起動しました",
+  resumed: "リードを再開しました",
   running: "リードは稼働中です",
   stopped: "既存のタブを選びました（リードは停止中）",
   running_elsewhere: "リードは別の場所で稼働中です",
@@ -151,6 +190,12 @@ const ORCH = {
 
 /** Title and body for the success toast. */
 export function successNotice(result) {
+  if (result.schema === "herdr-cos.task-clean/1") {
+    return {
+      title: `タスク ${result.task.id}`,
+      body: result.state === "already_cleaned" ? "片付け済みです" : "片付けました",
+    };
+  }
   const where = [
     result.space ? `スペース ${result.space.name}${result.space.created ? "（新規）" : ""}` : null,
     result.tab ? `タブ ${result.tab.name}${result.tab.created ? "（新規）" : ""}` : null,

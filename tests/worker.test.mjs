@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { errorResult, taskResume } from "../lib/herdr-cos.js";
 import { parseCli } from "../lib/cli.js";
+import { guidePath } from "../lib/routing.js";
 import { status, statusSummary } from "../lib/status.js";
 import { taskDone, workerStart, workerSummary } from "../lib/worker.js";
 import { errorReply, makeFakes, projectReply, taskReply } from "./fakes.mjs";
@@ -48,7 +49,7 @@ function setup(sessions = [lead], core) {
   const fakes = makeFakes({ spaces: window(), core: core ?? workerCore(sessions, ref) });
   Object.assign(ref, fakes);
   fakes.deps.env = { ...ENV };
-  fakes.deps.readFile = async (p) => (p.endsWith("routing.toml") ? ROUTING : null);
+  fakes.deps.readFile = async (p) => (p.endsWith("routing.toml") ? ROUTING : p.includes("/skill/") ? "guide\n" : null);
   fakes.deps.sessionWaitMs = 0;
   return fakes;
 }
@@ -65,12 +66,12 @@ describe("worker start", () => {
     assert.equal(out.session, "s2");
 
     const check = calls.cos.find((c) => c[1] === "start");
-    assert.deepEqual(check, ["task", "start", "t1", "--project", "demo", "--role", "impl", "--agent", "codex", "--parent", "s1", "--print", "--json"]);
+    assert.deepEqual(check, ["task", "start", "t1", "--project", "demo", "--role", "impl", "--agent", "codex", "--parent", "s1", "--guide-file", guidePath("worker"), "--print", "--json"]);
     const split = calls.herdr.find((c) => c[1] === "pane.split");
     const args = JSON.parse(split[2]);
     assert.equal(args.pane, "pL");
     assert.deepEqual(args.argv.slice(0, 2), ["/bin/zsh", "-lic"]);
-    assert.deepEqual(args.argv.slice(4), ["cos", "task", "start", "t1", "--project", "demo", "--role", "impl", "--agent", "codex", "--parent", "s1"]);
+    assert.deepEqual(args.argv.slice(4), ["cos", "task", "start", "t1", "--project", "demo", "--role", "impl", "--agent", "codex", "--parent", "s1", "--guide-file", guidePath("worker")]);
     const made = state.spaces[0].tabs[0].terminals.at(-1);
     assert.equal(state.paneNames[made.pane], "impl:codex");
     assert.equal(state.labels[made.terminal]["cos.pane"], "impl:codex");
@@ -127,9 +128,9 @@ describe("worker start options", () => {
     assert.equal(out.choice.agent, "claude");
     assert.equal(out.choice.source, "retry");
     const check = f.calls.cos.find((c) => c[1] === "start");
-    assert.deepEqual(check.slice(-6), ["--retry-of", "s2", "--prompt-file", "/work/next.md", "--print", "--json"]);
+    assert.deepEqual(check.slice(-8), ["--retry-of", "s2", "--prompt-file", "/work/next.md", "--guide-file", guidePath("worker"), "--print", "--json"]);
     const split = JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]);
-    assert.deepEqual(split.argv.slice(-4), ["--retry-of", "s2", "--prompt-file", "/work/next.md"]);
+    assert.deepEqual(split.argv.slice(-6), ["--retry-of", "s2", "--prompt-file", "/work/next.md", "--guide-file", guidePath("worker")]);
   });
 
   it("refuses to split a pane outside the task's tab (the orchestrator's) and opens nothing", async () => {
@@ -256,10 +257,10 @@ describe("task resume", () => {
     const f = makeFakes({ spaces, core: core() });
     const first = await taskResume(f.deps, "t1", { project: "demo" });
     assert.equal(first.lead, "resumed");
-    assert.deepEqual(first.resume, { from: "s1", conversation: true, agent: "claude" });
-    assert.deepEqual(f.calls.cos[2], ["task", "resume", "t1", "--project", "demo", "--role", "lead", "--print", "--json"]);
+    assert.deepEqual(first.resume, { from: "s1", conversation: true, status: null, worktrees: [], agent: "claude" });
+    assert.deepEqual(f.calls.cos[2], ["task", "resume", "t1", "--project", "demo", "--role", "lead", "--guide-file", guidePath("lead"), "--print", "--json"]);
     const tabNew = f.calls.herdr.find((c) => c[1] === "tab.new");
-    assert.deepEqual(JSON.parse(tabNew[2]).argv, ["cos", "task", "resume", "t1", "--project", "demo", "--role", "lead"]);
+    assert.deepEqual(JSON.parse(tabNew[2]).argv, ["cos", "task", "resume", "t1", "--project", "demo", "--role", "lead", "--guide-file", guidePath("lead")]);
 
     // The tab now exists with a stopped lead: resume runs in a new pane of that tab.
     f.state.spaces[0].tabs[0].terminals[0].pane = "pOld";
@@ -268,7 +269,7 @@ describe("task resume", () => {
     assert.equal(second.lead, "resumed");
     const split = JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]);
     assert.equal(split.pane, "pOld");
-    assert.deepEqual(split.argv.slice(4), ["cos", "task", "resume", "t1", "--project", "demo", "--role", "lead"]);
+    assert.deepEqual(split.argv.slice(4), ["cos", "task", "resume", "t1", "--project", "demo", "--role", "lead", "--guide-file", guidePath("lead")]);
     assert.equal(f.creating().length, 1);
   });
 

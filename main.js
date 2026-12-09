@@ -1,26 +1,95 @@
 // COS dialog for Herdr App: open or make a COS project (space + orchestrator
-// tab) or task (tab + lead). Every operation runs bin/herdr-cos; this view only
-// collects the names and shows the outcome.
+// tab) or task (tab + lead), resume one or clean one up. Every operation runs
+// bin/herdr-cos; this view only collects the names and shows the outcome.
+//
+// With props { role: "watch" } the same Mod is the watcher instead: a floating
+// block that draws nothing and records a task as done when its tab is closed by
+// hand (see mod-watch.js and the README for how to place it).
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { appHome, checking, closeOverlay, exec, focused, home, notify, props, spaces, theme } from "herdr";
+import {
+  appHome,
+  checking,
+  closeOverlay,
+  exec,
+  focused,
+  home,
+  machines,
+  notify,
+  panes,
+  props,
+  spaces,
+  theme,
+} from "herdr";
 import {
   MOD_NAME,
   OPERATIONS,
+  RESUMABLE_ARGS,
+  approvalOf,
   buildCliArgs,
   fieldsFor,
   guessProjectSlug,
+  resumableRows,
   runCli,
   successNotice,
 } from "./mod-logic.js";
+import { SETTLE_MS, closedTabs, readTabs, tabClosedArgs } from "./mod-watch.js";
 
 const LAST_OP_KEY = "herdr-cos.lastOp";
 const FIELD_ORDER = ["name", "project", "title"];
 
-export default class CosDialog extends View {
-  init(_initial, cx) {
+function cli(args) {
+  const binPath = `${appHome().replace(/\/+$/, "")}/mods/${MOD_NAME}/bin/herdr-cos`;
+  return runCli({ exec, homeDir: home(), binPath, args });
+}
+
+const live = () => ({ spaces: spaces(), panes: panes(), machines: machines() });
+
+export default class Cos extends View {
+  init(initial, cx) {
+    this.watching = (initial ?? props())?.role === "watch";
+    this.tabs = null;
+    if (!this.watching) this.initDialog(cx);
+  }
+
+  render(cx) {
+    if (!this.watching) return this.renderDialog(cx);
+    this.watch(cx);
+    return div();
+  }
+
+  /** Runs on every change of the window's spaces, tabs and panes. */
+  watch(cx) {
+    const now = live(); // also read during a check, so render follows them
+    if (checking()) return;
+    const before = this.tabs;
+    this.tabs = readTabs(now, before);
+    for (const tab of closedTabs(before, now)) {
+      const alone = new Map([[tab.id, tab]]);
+      cx.timer.after(SETTLE_MS, (cx) => {
+        if (closedTabs(alone, live()).length === 0) return; // the whole space went, or the layout did
+        cx.spawn(async () => {
+          const res = await cli(tabClosedArgs(tab));
+          if (!res.ok) {
+            notify({ title: `タブ ${tab.name}`, body: `完了を記録できませんでした\n${res.error}`, level: "warning" });
+          } else if (res.result.recorded) {
+            notify({
+              title: `タスク ${res.result.task.id}`,
+              body: "タブを閉じたので完了と記録しました（COS のダイアログから再開できます）",
+              level: "info",
+              timeout: 6000,
+            });
+          }
+        });
+      });
+    }
+  }
+
+  initDialog(cx) {
     this.handle = cx.focus_handle();
+    this.approval = null;
+    this.resumable = null;
     this.busy = false;
     this.error = null;
     this.opIndex = 0;
@@ -46,6 +115,7 @@ export default class CosDialog extends View {
     if (slug) this.inputs.project.set_value(slug);
 
     if (checking()) return;
+    this.loadResumable(cx);
     try {
       const last = localStorage.getItem(LAST_OP_KEY);
       const i = OPERATIONS.findIndex((o) => o.id === last);
@@ -54,6 +124,14 @@ export default class CosDialog extends View {
     this.focusField("name");
     cx.timer.after(200, () => {
       if (!checking()) this.focusField("name");
+    });
+  }
+
+  loadResumable(cx) {
+    cx.spawn(async (cx) => {
+      const res = await cli(RESUMABLE_ARGS);
+      this.resumable = res.ok ? res.result : { tasks: [] };
+      cx.notify();
     });
   }
 
@@ -99,14 +177,36 @@ export default class CosDialog extends View {
     try {
       localStorage.setItem(LAST_OP_KEY, op.id);
     } catch {}
+    this.execute(built.args, cx);
+  }
+
+  approve(cx) {
+    if (checking() || this.busy || !this.approval) return;
+    const { args } = this.approval;
+    this.approval = null;
+    this.execute(args, cx);
+  }
+
+  cancelApproval(cx) {
+    this.approval = null;
+    this.focusField("name");
+    cx.notify();
+  }
+
+  execute(args, cx) {
     this.busy = true;
     this.error = null;
     cx.notify();
-
-    const binPath = `${appHome().replace(/\/+$/, "")}/mods/${MOD_NAME}/bin/herdr-cos`;
     cx.spawn(async (cx) => {
-      const res = await runCli({ exec, homeDir: home(), binPath, args: built.args });
+      const res = await cli(args);
       this.busy = false;
+      const approval = res.ok ? approvalOf(res.result, args) : null;
+      if (approval) {
+        this.approval = approval;
+        this.handle.focus(); // the fields are gone; keys come to the dialog
+        cx.notify();
+        return;
+      }
       if (res.ok) {
         const n = successNotice(res.result);
         try {
@@ -120,8 +220,99 @@ export default class CosDialog extends View {
     });
   }
 
-  render(_cx) {
+  renderApproval(t) {
+    const button = (id, label, bg, fg, onClick) =>
+      h_flex()
+        .id(id)
+        .h(30)
+        .px(14)
+        .items_center()
+        .rounded(6)
+        .border_1()
+        .border_color(t.input)
+        .bg(bg)
+        .text_color(fg)
+        .cursor_pointer()
+        .hover((s) => s.opacity(0.88))
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click(onClick)
+        .child(label);
+    return v_flex()
+      .id("herdr-cos-approval")
+      .track_focus(this.handle)
+      .size_full()
+      .min_h(0)
+      .p(14)
+      .gap(12)
+      .bg(t.popover)
+      .text_size(12.5)
+      .on_key_down((e, cx) => {
+        // Not Enter: a second press of the one that asked must not approve.
+        const k = String(e.key ?? "").toLowerCase();
+        if (k === "y") this.approve(cx);
+        else if (k === "n" || k === "escape") this.cancelApproval(cx);
+        else return;
+        cx.stop_propagation();
+      })
+      .child(div().text_size(13).font_semibold().text_color(t.foreground).child("片付けの確認"))
+      .child(
+        v_flex()
+          .id("herdr-cos-approval-text")
+          .flex_1()
+          .min_h(0)
+          .gap(4)
+          .overflow_y_scrollbar()
+          .text_color(t.foreground)
+          .children(this.approval.question.split("\n").map((line) => div().child(line))),
+      )
+      .child(
+        h_flex()
+          .justify_end()
+          .gap(8)
+          .child(button("herdr-cos-no", "やめる（n）", t.raised, t.foreground, (_e, cx) => this.cancelApproval(cx)))
+          .child(button("herdr-cos-yes", "片付ける（y）", t.solid, t.solid_foreground, (_e, cx) => this.approve(cx))),
+      );
+  }
+
+  renderResumable(t) {
+    const rows = resumableRows(this.resumable, this.inputs.project.value());
+    const text = (s) => div().text_size(11).text_color(t.dim).child(s);
+    return v_flex()
+      .id("herdr-cos-resumable")
+      .flex_1()
+      .min_h(0)
+      .gap(2)
+      .overflow_y_scrollbar()
+      .when(rows.length === 0, (el) => el.child(text(this.resumable ? "再開できるタスクはありません" : "読み込み中…")))
+      .children(
+        rows.map((r) =>
+          h_flex()
+            .id(`herdr-cos-resume-${r.project}-${r.id}`)
+            .h(26)
+            .flex_none()
+            .px(9)
+            .gap(8)
+            .rounded(6)
+            .items_center()
+            .justify_between()
+            .cursor_pointer()
+            .hover((s) => s.bg(t.hover))
+            .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+            .on_click((_e, cx) => {
+              this.inputs.name.set_value(r.id);
+              this.inputs.project.set_value(r.project);
+              this.focusField("name");
+              cx.notify();
+            })
+            .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.foreground).child(r.title ? `${r.id} — ${r.title}` : r.id))
+            .child(text(r.note)),
+        ),
+      );
+  }
+
+  renderDialog(_cx) {
     const t = theme();
+    if (this.approval) return this.renderApproval(t);
     const op = this.op();
     const labels = fieldsFor(op.id);
     const stop = (_e, cx) => cx.stop_propagation();
@@ -242,7 +433,7 @@ export default class CosDialog extends View {
             .child(this.error ?? ""),
         ),
       )
-      .child(div().flex_1())
+      .child(op.id === "task-resume" ? this.renderResumable(t) : div().flex_1())
       .child(
         h_flex()
           .items_center()

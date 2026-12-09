@@ -8,10 +8,10 @@ import { MOD_NAME, OPERATIONS, buildCliArgs, guessProjectSlug, runCli, successNo
 const here = dirname(fileURLToPath(import.meta.url));
 
 describe("mod dialog", () => {
-  it("lists the four operations and one palette entry that opens the dialog", () => {
+  it("lists the operations and one palette entry that opens the dialog", () => {
     assert.deepEqual(
       OPERATIONS.map((o) => `${o.group} ${o.verb}`),
-      ["project open", "project new", "task open", "task new"],
+      ["project open", "project new", "task open", "task new", "task resume", "task clean"],
     );
     const mod = JSON.parse(readFileSync(join(here, "..", "mod.json"), "utf8"));
     assert.deepEqual(mod.palette.map((p) => [p.command, p.args]), [["mod.open", { name: MOD_NAME }]]);
