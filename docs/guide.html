@@ -221,6 +221,23 @@ table.rules td:first-child { width: 58%; }
     <li>利用者が付け直した名前は上書きしない</li>
     <li>全体用タスク（<code>--global</code>）は Phase 1 の連携層では未対応</li>
   </ul>
+  <h3>セットアップ</h3>
+  <p class="note">cos-herdr-app は <code>git clone</code> で手で取らず <code>cos project new</code> で clone と COS への登録を同時に行う（詳細は README のセットアップ）</p>
+  <pre class="code-block"><code># 1 前提：project と task が出ること
+cos --help
+# 2 clone と登録（repos/cos-herdr-app へ clone・memory.toml へ追記）
+cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --memory
+#   手で clone 済みなら repos/cos-herdr-app に置いて --root で登録
+#   cos project new cos-herdr-app --root ~/COS/projects/cos-herdr-app/repos/cos-herdr-app --memory
+# 3 Mod と CLI のリンク（Mod 名は herdr-cos）
+ln -s ~/COS/projects/cos-herdr-app/repos/cos-herdr-app ~/.config/herdr-app/mods/herdr-cos
+ln -s ~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos ~/.local/bin/herdr-cos
+# 4 Mod の検査
+herdr-app check ~/.config/herdr-app/mods/herdr-cos
+# 5 一覧に cos-herdr-app が出て「足りないもの」が「なし」
+cos status
+# 6 入口フックと cos-memory MCP（claude・codex・pi）
+cos hook status &lt;agent&gt;</code></pre>
 </section>
 
 <section class="section" id="uc-project-new" aria-labelledby="uc-project-new-t">

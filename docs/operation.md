@@ -23,6 +23,17 @@
 | ワーカー | リードがタスクのタブ内に起動するエージェント |
 | 連携層 | cos-herdr-app の CLI `herdr-cos` と Mod（Mod 名も `herdr-cos`） |
 
+## セットアップ
+
+**cos-herdr-app は `git clone` で手で取らず `cos project new` で clone と COS への登録を同時に行う** 手順の詳細は [README のセットアップ](../README.md#セットアップ)
+
+1. 前提：chief-of-staff の `cos` が入っていて `cos --help` に `project` と `task` が出る
+2. clone と登録：`cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --memory`（作業場所 `~/COS/projects/cos-herdr-app/`・`repos/cos-herdr-app` への clone・`memory.toml` の `[[projects]]` 追記） 手で clone 済みなら `repos/cos-herdr-app` に置いて `cos project new cos-herdr-app --root ~/COS/projects/cos-herdr-app/repos/cos-herdr-app --memory`
+3. Mod と CLI のリンク：`ln -s ~/COS/projects/cos-herdr-app/repos/cos-herdr-app ~/.config/herdr-app/mods/herdr-cos` と `ln -s ~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos ~/.local/bin/herdr-cos`（Mod 名は `herdr-cos`）
+4. Mod の検査：`herdr-app check ~/.config/herdr-app/mods/herdr-cos`
+5. 登録の確認：`cos status` の一覧に `cos-herdr-app` が出て「足りないもの」が「なし」
+6. 入口フックの確認：使うエージェントごとに `cos hook status <agent>`（`claude`・`codex`・`pi` 未設定なら `cos hook install <agent>`）
+
 ## 画面との対応
 
 | COS | Herdr App | 作り方 | 中で動くもの |

@@ -35,16 +35,48 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 
 全体用タスク（`--global`）は Phase 1 では扱いません。
 
-## インストール
+## セットアップ
 
-```sh
-# このリポジトリの直下で
-ln -s "$PWD" ~/.config/herdr-app/mods/herdr-cos
-ln -s "$PWD/bin/herdr-cos" ~/.local/bin/herdr-cos   # 端末から使う場合
-herdr-app check ~/.config/herdr-app/mods/herdr-cos
-```
+このリポジトリは `git clone` で手で取らず、`cos project new` で COS のプロジェクトとして clone と登録を同時に行います。手で clone すると COS Memory に登録されないまま Mod のリンク先になります。
 
-Mod は `mods/herdr-cos/bin/herdr-cos` を node で実行するので、Mod の名前は `herdr-cos` にしてください。
+1. 前提を確かめる。chief-of-staff の `cos` が入っていて、`cos --help` のコマンド一覧に `project` と `task` が出ること（出なければ chief-of-staff を更新する）。
+
+   ```sh
+   cos --help
+   ```
+
+2. clone と登録を `cos project new` で行う。作業場所 `~/COS/projects/cos-herdr-app/` を作り、`repos/cos-herdr-app` へ clone してルートにし、`--memory` で `~/.cos/memory.toml` に `[[projects]]` を追記します。
+
+   ```sh
+   cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --memory
+   ```
+
+   すでに手で clone してある場合は、`~/COS/projects/cos-herdr-app/repos/cos-herdr-app` に置いたうえで `cos project new cos-herdr-app --root ~/COS/projects/cos-herdr-app/repos/cos-herdr-app --memory` で登録します。
+
+3. Mod と CLI をリンクする。リンク先は手順 2 で clone したパスです。Mod は `mods/herdr-cos/bin/herdr-cos` を node で実行するので、Mod の名前は `herdr-cos` にしてください。
+
+   ```sh
+   ln -s ~/COS/projects/cos-herdr-app/repos/cos-herdr-app ~/.config/herdr-app/mods/herdr-cos
+   ln -s ~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos ~/.local/bin/herdr-cos   # 端末から使う場合
+   ```
+
+4. Mod を検査する。
+
+   ```sh
+   herdr-app check ~/.config/herdr-app/mods/herdr-cos
+   ```
+
+5. `cos status` を実行し、一覧に `cos-herdr-app` が出て、末尾の「足りないもの」が「なし」であることを確かめる。
+
+   ```sh
+   cos status
+   ```
+
+6. 使うエージェントごとに通常セッションの入口フックと cos-memory MCP の状態を確かめる（`<agent>` は `claude`・`codex`・`pi`）。未設定なら `cos hook install <agent>` で入れます。
+
+   ```sh
+   cos hook status <agent>
+   ```
 
 ## 開発
 
