@@ -221,6 +221,13 @@ describe("a tab closed by hand", () => {
     assert.equal(f.core("done").length, 1);
   });
 
+  it("is seen while another registered machine can't be reached", () => {
+    const machines = [{ name: null, layout: "ready" }, { name: "mini", layout: "unavailable" }];
+    const before = readTabs({ ...live(window()), machines });
+    assert.deepEqual(closedTabs(before, { ...live(without("tb1")), machines }).map((t) => t.id), ["tb1"]);
+    assert.deepEqual(closedTabs(before, { ...live([]), machines }), []);
+  });
+
   it("is not a space closed as a whole, a closed pane, or an unreadable or lost core", async () => {
     const before = readTabs(live(window()));
     assert.deepEqual(closedTabs(before, live([])), []);

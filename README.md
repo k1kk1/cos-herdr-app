@@ -131,7 +131,11 @@ Mod の見張り（`herdr-cos setup` がレイアウトに置く）は、タス�
 | リードの CLI が `cos` ごと終わった・ペインだけ閉じた（タブは残っている） | 記録しない（中断） |
 | スペースごと消えた（最後のタブを閉じたときを含む）・Herdr App の終了・再起動・hc の停止・見張りが動いていない間 | 記録しない（中断） |
 
-見張りは、1 秒ごとにタブの一覧を前の一覧と比べ（ウィンドウが隠れていても動く）、2 秒後にもスペースが残っているかを確かめてから `herdr-cos task tab-closed` を呼びます。判定に使うのは、そのタスクのいちばん新しいリードの端末（`task.json` の `host_env.HC_TERMINAL_ID`）だけです。それが消えたタブの中にあり、閉じられて終わっていて（`hc get` の `reason: killed`）、コマンドが閉じた印がないときに完了とします。タブ名とワーカーの端末は見ません。
+見張りは、1 秒ごとにタブの一覧を前の一覧と比べ（ウィンドウが隠れていても動く）、2 秒後にもスペースが残っているかを確かめてから `herdr-cos task tab-closed` を呼びます。判定に使うのは、そのタスクのいちばん新しいリードの端末（`task.json` の `host_env.HC_TERMINAL_ID`）だけです。それが消えたタブの中にあり、閉じられて終わっていて（`hc get` の `reason: killed`）、コマンドが閉じた印がないときに完了とします。タブ名とワーカーの端末は見ません。ほかに登録したマシンがつながらなくても、この Mac のタブは判定します。
+
+見張りは 30 秒ごとに `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/watch.json` へ、最後に動いた時刻（`at`）・タブの一覧を読めているか（`reading`）・`herdr-cos` を実行できたか（`cli`。起動時と 30 分ごとに読み取りだけのコマンドで試す）を残します。`herdr-cos setup --check` はこれを見て、置いてあるのに動いていない見張りを知らせます。
+
+Mod は node を、PATH、mise・Homebrew・Volta・asdf の決まった場所、`.zshrc` まで読んだシェル（`zsh -lic`）の順に探します。
 
 ## ワーカーのペインと状態の一覧
 
@@ -183,6 +187,7 @@ Mod の見張り（`herdr-cos setup` がレイアウトに置く）は、タス�
 | Mod の検査（`herdr-app check`） | 失敗の内容を示す | — |
 | `~/.config/herdr-app/cos/routing.toml` | [config.example/routing.toml](config.example/routing.toml) を写す。候補にあるエージェントの CLI がこの Mac になければ知らせる | 既にあるファイル |
 | 手で閉じたタブの見張り（表示中のレイアウト） | いちばん外側の `floating` に、何も描かないブロックを 1 つ足す。同梱のレイアウト（`main` など）は起動のたびに戻るので、写し `<名前>-cos` を作って切り替え、そこに足す | 形が想定と違うレイアウト（足す内容を示す） |
+| 見張りの動き（Herdr App が開いているとき） | 動いていない・`herdr-cos` を実行できないなら、最後の時刻か理由と、読み直し方（`touch -h`）を示すだけ | — |
 | `~/COS/AGENTS.md` の「Herdr App での委任」の節 | 目印 `<!-- herdr-cos:start -->`〜`<!-- herdr-cos:end -->` の間だけを書く。ファイルがなければ `cos` に雛形を作らせてから足す | 目印の外の文章。目印が 1 組でなければ何も書かない |
 | 記憶の入口（`cos hook status`。CLI が入っている claude・codex・pi） | `cos hook install <agent>` を示すだけ | 個人設定 |
 

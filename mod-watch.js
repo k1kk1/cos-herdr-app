@@ -49,6 +49,21 @@ export function closedTabs(before, live) {
     .filter((t) => t.terminals.length > 0);
 }
 
+/** Where the watcher leaves its last sign of life, under Herdr App's home; `herdr-cos setup` reads it. */
+export const WATCH_FILE = "cos/watch.json";
+export const WATCH_SCHEMA = "herdr-cos.watch/1";
+export const BEAT_MS = 30000;
+
+/** How often the watcher tries herdr-cos, so a Mac where it can't start shows before a tab is closed. */
+export const TRY_MS = 30 * 60 * 1000;
+/** Reads only, and goes through node, herdr-cos and cos like recording a tab does. */
+export const TRY_ARGS = ["task", "resumable", "--json"];
+
+/** @param {{ at: Date, reading: boolean, cli: { ok: boolean, at: string, error: string|null }|null }} beat */
+export function beatText({ at, reading, cli }) {
+  return `${JSON.stringify({ schema: WATCH_SCHEMA, at: at.toISOString(), reading, cli })}\n`;
+}
+
 /** `herdr-cos` arguments that record a tab closed by hand. */
 export function tabClosedArgs(tab) {
   return ["task", "tab-closed", "--project", tab.project, ...tab.terminals.flatMap((t) => ["--terminal", t]), "--json"];

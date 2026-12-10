@@ -65,6 +65,25 @@ describe("mod dialog", () => {
     assert.deepEqual(tried, ["node", "/Users/k/.local/share/mise/installs/node/latest/bin/node"]);
   });
 
+  it("asks the interactive shell where node is when only .zshrc knows it", async () => {
+    // MacBook, 2026-12-10: node was in ~/.n/bin, so no tab closed by hand was ever recorded.
+    const exec = async (cmd, args) => {
+      if (cmd === "/bin/zsh") {
+        assert.equal(args[0], "-lic");
+        return { code: 0, stdout: "こんにちは\n\nherdr-cos-node=/Users/k/.n/bin/node\n", stderr: "can't change option: zle" };
+      }
+      if (cmd !== "/Users/k/.n/bin/node") throw new Error(`cannot run ${cmd}`);
+      assert.deepEqual(args, ["/b", "status"]);
+      return { code: 0, stdout: '{"ok":true}', stderr: "" };
+    };
+    assert.equal((await runCli({ exec, homeDir: "/Users/k", binPath: "/b", args: ["status"] })).ok, true);
+    const none = async (cmd) => {
+      if (cmd !== "/bin/zsh") throw new Error("no");
+      return { code: 0, stdout: "\nherdr-cos-node=\n", stderr: "" };
+    };
+    assert.equal((await runCli({ exec: none, homeDir: "/Users/k", binPath: "/b", args: [] })).error, "node が見つかりません");
+  });
+
   it("shows the CLI's error message and hint", async () => {
     const exec = async () => ({
       code: 4,
