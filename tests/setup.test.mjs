@@ -45,7 +45,7 @@ beforeEach(() => {
   put(join(home, "bin", "claude"), "");
   chmodSync(join(home, "bin", "claude"), 0o755);
   layout = "main";
-  options = "--prompt-file --guide-file --closed-by --yes";
+  options = "--prompt-file --resume --guide-file --new --closed-by --yes";
   const out = (data) => ({ code: 0, stdout: typeof data === "string" ? data : JSON.stringify(data), stderr: "" });
   const project = { slug: "cos-herdr-app", workspace, memory_id: "cos-herdr-app" };
   deps = {
@@ -152,7 +152,7 @@ describe("setup", () => {
     assert.deepEqual([states(oldCos).cos, states(oldCos).mod_link, oldCos.exit], ["missing", "skipped", 2]);
     assert.deepEqual(tree(), before);
 
-    options = "--prompt-file --guide-file --closed-by --yes";
+    options = "--prompt-file --resume --guide-file --new --closed-by --yes";
     deps.repoRoot = join(home, "src", "cos-herdr-app");
     cpSync(repo, deps.repoRoot, { recursive: true });
     before = tree();

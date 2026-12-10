@@ -26,10 +26,12 @@ import {
   MOD_NAME,
   OPERATIONS,
   RESUMABLE_ARGS,
+  RESUME_MODES,
   approvalOf,
   buildCliArgs,
   fieldsFor,
   guessProjectSlug,
+  hasResumeMode,
   resumableRows,
   runCli,
   successNotice,
@@ -38,6 +40,8 @@ import { SETTLE_MS, WATCH_MS, closedTabs, readTabs, tabClosedArgs } from "./mod-
 
 const LAST_OP_KEY = "herdr-cos.lastOp";
 const FIELD_ORDER = ["name", "project", "title"];
+/** The 続きから／新しい会話で choice, as a stop of the Tab key after the fields. */
+const MODE = "mode";
 
 function cli(args) {
   const binPath = `${appHome().replace(/\/+$/, "")}/mods/${MOD_NAME}/bin/herdr-cos`;
@@ -92,6 +96,7 @@ export default class Cos extends View {
     this.busy = false;
     this.error = null;
     this.opIndex = 0;
+    this.fresh = false;
     this.inputs = {
       name: InputState.new({ placeholder: "" }),
       project: InputState.new({ placeholder: "" }),
@@ -143,15 +148,28 @@ export default class Cos extends View {
     return FIELD_ORDER.filter((k) => labels[k]);
   }
 
+  /** Where the Tab key stops, in order. */
+  stops() {
+    return hasResumeMode(this.op().id) ? [...this.visibleFields(), MODE] : this.visibleFields();
+  }
+
   focusField(key) {
     this.focusedField = key;
-    this.inputs[key]?.focus();
+    if (key === MODE) this.handle.focus(); // keys come to the dialog
+    else this.inputs[key]?.focus();
+  }
+
+  setFresh(fresh, cx) {
+    this.fresh = fresh;
+    this.focusField(MODE);
+    cx.notify();
   }
 
   selectOp(index, cx) {
     this.opIndex = (index + OPERATIONS.length) % OPERATIONS.length;
     this.error = null;
-    if (!this.visibleFields().includes(this.focusedField)) this.focusField("name");
+    this.fresh = false;
+    if (!this.stops().includes(this.focusedField)) this.focusField("name");
     cx.notify();
   }
 
@@ -167,6 +185,7 @@ export default class Cos extends View {
       name: this.inputs.name.value(),
       project: this.inputs.project.value(),
       title: this.inputs.title.value(),
+      fresh: this.fresh,
     });
     if (!built.ok) {
       this.error = built.error;
@@ -273,6 +292,34 @@ export default class Cos extends View {
       );
   }
 
+  renderMode(t) {
+    return h_flex()
+      .flex_none()
+      .gap(6)
+      .children(
+        RESUME_MODES.map((m) => {
+          const selected = m.fresh === this.fresh;
+          return h_flex()
+            .id(`herdr-cos-mode-${m.fresh ? "new" : "continue"}`)
+            .flex_1()
+            .h(28)
+            .items_center()
+            .justify_center()
+            .rounded(6)
+            .border_1()
+            .border_color(selected && this.focusedField === MODE ? t.accent : t.input)
+            .text_size(12)
+            .text_color(selected ? t.foreground : t.muted)
+            .cursor_pointer()
+            .when(selected, (el) => el.bg(t.selected))
+            .when(!selected, (el) => el.hover((s) => s.bg(t.hover)))
+            .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+            .on_click((_e, cx) => this.setFresh(m.fresh, cx))
+            .child(m.label);
+        }),
+      );
+  }
+
   renderResumable(t) {
     const rows = resumableRows(this.resumable, this.inputs.project.value());
     const text = (s) => div().text_size(11).text_color(t.dim).child(s);
@@ -355,11 +402,15 @@ export default class Cos extends View {
         } else if (k === "down") {
           this.selectOp(this.opIndex + 1, cx);
         } else if (k === "tab") {
-          const fields = this.visibleFields();
+          const fields = this.stops();
           const i = fields.indexOf(this.focusedField);
           const step = e.modifiers?.shift ? -1 : 1;
           this.focusField(fields[(i + step + fields.length) % fields.length]);
           cx.notify();
+        } else if (this.focusedField === MODE && (k === "left" || k === "right" || k === "space")) {
+          this.setFresh(!this.fresh, cx);
+        } else if (this.focusedField === MODE && k === "enter") {
+          this.submit(cx);
         } else {
           return;
         }
@@ -418,6 +469,7 @@ export default class Cos extends View {
           ),
       )
       .children(this.visibleFields().map((k) => field(k)))
+      .when(hasResumeMode(op.id), (el) => el.child(this.renderMode(t)))
       .when(Boolean(this.error), (el) =>
         el.child(
           div()
@@ -442,7 +494,7 @@ export default class Cos extends View {
           .border_color(t.border)
           .text_size(10.5)
           .text_color(t.dim)
-          .child(this.busy ? "実行中…" : "↑↓ 操作 · Tab 欄の移動 · Enter 実行")
+          .child(this.busy ? "実行中…" : hasResumeMode(op.id) ? "↑↓ 操作 · Tab 欄の移動 · ←→ 会話の選択 · Enter 実行" : "↑↓ 操作 · Tab 欄の移動 · Enter 実行")
           .child(
             h_flex()
               .gap(4)

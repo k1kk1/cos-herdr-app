@@ -144,7 +144,7 @@ table.rules td:first-child { width: 58%; }
 <a class="skip-link" href="#main">本文へ移動</a>
 <aside class="sidebar" aria-label="目次">
   <div class="brand"><span class="brand-mark" aria-hidden="true">C</span>COS × HERDR</div>
-  <nav aria-label="ページ内目次"><a href="#overview"><span>00</span>全体の構成</a><a href="#uc-project-new"><span>01</span>プロジェクトを作る</a><a href="#uc-project-open"><span>02</span>プロジェクトを開く</a><a href="#uc-task-new"><span>03</span>タスクを作る</a><a href="#uc-task-open"><span>04</span>タスクを開く</a><a href="#uc-task-resume"><span>05</span>タスクの再開</a><a href="#uc-worker"><span>06</span>ワーカー</a><a href="#uc-status"><span>07</span>状態の確認</a><a href="#uc-wait"><span>08</span>完了を待つ</a><a href="#uc-done"><span>09</span>完了にして閉じる</a><a href="#uc-tab-closed"><span>10</span>手で閉じる</a><a href="#uc-clean"><span>11</span>片付け</a><a href="#uc-double"><span>12</span>二重起動防止</a><a href="#uc-memory"><span>13</span>COS Memory</a><a href="#handoff"><span>14</span>依頼と報告</a><a href="#rule-map"><span>15</span>ルールと操作</a><a href="#rules"><span>16</span>ルールの置き場所</a></nav>
+  <nav aria-label="ページ内目次"><a href="#overview"><span>00</span>全体の構成</a><a href="#uc-project-new"><span>01</span>プロジェクトを作る</a><a href="#uc-project-open"><span>02</span>プロジェクトを開く</a><a href="#uc-task-new"><span>03</span>タスクを作る</a><a href="#uc-task-open"><span>04</span>タスクを開く</a><a href="#uc-task-resume"><span>05</span>再開する</a><a href="#uc-worker"><span>06</span>ワーカー</a><a href="#uc-status"><span>07</span>状態の確認</a><a href="#uc-wait"><span>08</span>完了を待つ</a><a href="#uc-done"><span>09</span>完了にして閉じる</a><a href="#uc-tab-closed"><span>10</span>手で閉じる</a><a href="#uc-clean"><span>11</span>片付け</a><a href="#uc-double"><span>12</span>二重起動防止</a><a href="#uc-memory"><span>13</span>COS Memory</a><a href="#handoff"><span>14</span>依頼と報告</a><a href="#rule-map"><span>15</span>ルールと操作</a><a href="#rules"><span>16</span>ルールの置き場所</a></nav>
 </aside>
 <main class="page" id="main">
 <header class="masthead" id="top">
@@ -168,7 +168,7 @@ table.rules td:first-child { width: 58%; }
   <rect class="mem-box" x="10" y="20" width="150" height="70" rx="6"/>
   <text class="mem-h" x="22" y="44">オーナー</text>
   <text class="mem-s" x="22" y="64">パレット 1 項目</text>
-  <text class="mem-s" x="22" y="80">ダイアログに 6 操作</text>
+  <text class="mem-s" x="22" y="80">ダイアログに 7 操作</text>
   <rect class="mem-box" x="10" y="140" width="150" height="80" rx="6"/>
   <text class="mem-h" x="22" y="164">オーケストレーター</text>
   <text class="mem-s" x="22" y="184">リード</text>
@@ -205,13 +205,13 @@ table.rules td:first-child { width: 58%; }
     <thead><tr><th scope="col">COS</th><th scope="col">Herdr App</th><th scope="col">名前</th><th scope="col">中で動くもの</th></tr></thead>
     <tbody>
       <tr><th scope="row">プロジェクト</th><td>スペース（folder = <code>~/COS/projects/&lt;slug&gt;</code>）</td><td><code>&lt;slug&gt;</code></td><td>—</td></tr>
-      <tr><th scope="row">オーケストレーター</th><td>スペースの先頭タブ</td><td><code>orchestrator</code></td><td><code>cos start --project &lt;slug&gt;</code></td></tr>
+      <tr><th scope="row">オーケストレーター</th><td>スペースの先頭タブ</td><td><code>orchestrator</code></td><td><code>cos start --project &lt;slug&gt;</code>（続きからは <code>--resume</code>）</td></tr>
       <tr><th scope="row">タスク</th><td>スペース内のタブ</td><td>タスク ID（例 <code>fix-login</code>）</td><td><code>cos task start &lt;task&gt; --role lead</code>（再開は <code>cos task resume</code>）</td></tr>
       <tr><th scope="row">ワーカー</th><td>タスクのタブ内の分割ペイン（<code>pane.split</code>）</td><td><code>役割:エージェント</code>（例 <code>review:claude</code>）</td><td><code>cos task start &lt;task&gt; --role &lt;役割&gt; --agent &lt;a&gt; --parent &lt;s番号&gt;</code></td></tr>
     </tbody></table></div>
   <ul class="note uc-notes">
-    <li>パレット「COS: プロジェクト・タスクを開く／作る／再開する／片付ける…」→ ダイアログで 6 操作（プロジェクトを開く・作る タスクを開く・作る・再開する・片付ける）</li>
-    <li>端末から：<code>herdr-cos task resume</code>・<code>task retry</code>・<code>worker start</code>・<code>worker close</code>・<code>status</code>・<code>task wait</code>・<code>task send-back</code>・<code>task done</code>・<code>task clean</code>・<code>routing</code>・<code>config check</code>・<code>--skill</code></li>
+    <li>パレット「COS: プロジェクト・タスクを開く／作る／再開する／片付ける…」→ ダイアログで 7 操作（プロジェクトを開く・作る オーケストレーターを再開する タスクを開く・作る・再開する・片付ける）</li>
+    <li>端末から：<code>herdr-cos project resume</code>・<code>task resume</code>・<code>task retry</code>・<code>worker start</code>・<code>worker close</code>・<code>status</code>・<code>task wait</code>・<code>task send-back</code>・<code>task done</code>・<code>task clean</code>・<code>routing</code>・<code>config check</code>・<code>--skill</code></li>
     <li>全体用タスク（<code>--global</code>）は扱わない</li>
   </ul>
   <h3>セットアップ</h3>
@@ -273,9 +273,10 @@ cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --m
  ├─ folder = ~/COS/projects/chief-of-staff のスペースを space.select
  ├─ 稼働中：ロックの pid を持つ端末のタブを tab.select
  │          （hc get の pid と親プロセスで照合・全体で 5 秒まで）
- └─ 停止中：tab.new {name: &quot;orchestrator&quot;, argv: cos start --project chief-of-staff}
-            停止した同名タブがあれば残して orchestrator-2</code></pre>
-      <ul class="note uc-notes"><li>タブ名では判定しない</li></ul>
+ └─ 停止中：残っているタブの pane.split で cos start --project chief-of-staff
+            → 稼働を確かめて 止まった古いペインを pane.close
+            タブがなければ tab.new {name: &quot;orchestrator&quot;}</code></pre>
+      <ul class="note uc-notes"><li>稼働中のタブは名前では判定しない</li><li>開くと新しい会話 前の会話の続きは <a href="#uc-task-resume">05</a></li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="プロジェクトを開く のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>1 スコープ 1 オーケストレーター・開き直しの既定動作</td><td><code>~/COS/AGENTS.md</code></td></tr>
@@ -285,7 +286,7 @@ cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --m
     </div>
     <div class="uc-col">
       <h3>画面</h3>
-      <div class="scr-strip three"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：herdr-plugins が前面"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item is-active" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-pane" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project herdr-plugins</text></svg><figcaption><b>前</b></figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（稼働中）：既存のタブ orchestrator を選ぶだけ"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>後（稼働中）</b> 選ぶだけ</figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（停止中）：停止したタブを残して orchestrator-2 を開く"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-stopped" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active is-new" x="199.0" y="9" width="114.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">orchestrator-2</text><text class="scr-newmark" x="307.0" y="23" text-anchor="end">新</text><rect class="scr-pane is-new" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>後（停止中）</b></figcaption></figure></div>
+      <div class="scr-strip three"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：herdr-plugins が前面"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item is-active" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-pane" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project herdr-plugins</text></svg><figcaption><b>前</b></figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（稼働中）：既存のタブ orchestrator を選ぶだけ"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab" x="199.0" y="9" width="72.0" height="21" rx="3"/><text class="scr-t" x="207.0" y="23">fix-login</text><rect class="scr-pane is-active" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>後（稼働中）</b> 選ぶだけ</figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（停止中）：同じタブ orchestrator で新しい会話を起動し 古いペインは閉じる"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-pane is-new" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>後（停止中）</b> 同じタブで新しい会話</figcaption></figure></div>
       <h3>フォルダ</h3>
       <pre class="code-block"><code>変化なし
 停止中から起動したとき：稼働中だけ ~/.cos/state/locks/project-chief-of-staff.lock を保持</code></pre>
@@ -298,7 +299,7 @@ cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --m
   <div class="uc-grid">
     <div class="uc-col">
       <h3>プロンプト</h3>
-      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>fix-login のタスクを作って。ログイン後に画面が落ちる不具合の修正</q></li><li><span class="who">オーナー → パレット</span><q>4 タスクを作る → プロジェクト chief-of-staff・タスク ID fix-login</q></li></ul>
+      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>fix-login のタスクを作って。ログイン後に画面が落ちる不具合の修正</q></li><li><span class="who">オーナー → パレット</span><q>5 タスクを作る → プロジェクト chief-of-staff・タスク ID fix-login</q></li></ul>
       <h3>コマンド</h3>
       <pre class="code-block"><code>herdr-cos task new fix-login --project chief-of-staff --brief brief.md --json
  ├─ cos task new fix-login … --json   → status: planned
@@ -334,7 +335,7 @@ repos/chief-of-staff/         変化なし</code></pre>
     <div class="uc-grid">
     <div class="uc-col">
       <h3>プロンプト</h3>
-      <ul class="prompts"><li><span class="who">オーナー → パレット</span><q>3 タスクを開く → chief-of-staff・fix-login</q></li><li><span class="who">オーナー → オーケストレーター</span><q>fix-login の続きをやりたいので開いて</q></li></ul>
+      <ul class="prompts"><li><span class="who">オーナー → パレット</span><q>4 タスクを開く → chief-of-staff・fix-login</q></li><li><span class="who">オーナー → オーケストレーター</span><q>fix-login の続きをやりたいので開いて</q></li></ul>
       <h3>コマンド</h3>
       <pre class="code-block"><code>herdr-cos task open fix-login --project chief-of-staff --json
  ├─ cos task show fix-login --project chief-of-staff --json
@@ -360,30 +361,49 @@ tasks/fix-login/worktrees/… 変化なし（既存の worktree で起動）</co
 </section>
 
 <section class="section" id="uc-task-resume" aria-labelledby="uc-task-resume-t">
-  <div class="section-heading"><span class="section-number">05</span><h2 id="uc-task-resume-t">タスクを再開する</h2></div>
+  <div class="section-heading"><span class="section-number">05</span><h2 id="uc-task-resume-t">再開する</h2></div>
+  <div class="ve-table-region" tabindex="0" role="region" aria-label="起動し直しの 4 通り"><table>
+    <thead><tr><th scope="col">起動し直し</th><th scope="col">同じ会話で</th><th scope="col">新しい会話で</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">オーケストレーター</th><td><code>herdr-cos project resume &lt;slug&gt;</code></td><td><code>herdr-cos project resume &lt;slug&gt; --new</code></td></tr>
+      <tr><th scope="row">タスク</th><td><code>herdr-cos task resume &lt;task&gt;</code></td><td><code>herdr-cos task resume &lt;task&gt; --new</code></td></tr>
+    </tbody></table></div>
+  <ul class="note uc-notes"><li>動いていればそのタブを選ぶだけ <code>--new</code> でも止めず 先に終わらせるよう伝える</li><li>ダイアログの 2 つの再開では「続きから」か「新しい会話で」を選ぶ</li></ul>
+  <h3>オーケストレーターの画面</h3>
+  <div class="scr-strip three"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：タブ orchestrator のオーケストレーターは終了している"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-pane is-stopped" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-stopmark" x="345.0" y="56.0" text-anchor="end">終了</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>前</b> オーケストレーターは終了</figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（project resume）：同じタブで前の会話の続き"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-pane is-new" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text><text class="scr-cmd" x="111.0" y="81.0">--resume</text></svg><figcaption><b>後（resume）</b> 前の会話の続き</figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（project resume --new）：同じタブで新しい会話"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><rect class="scr-item" x="6" y="50" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="64">herdr-plug…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab is-active" x="104.0" y="9" width="90.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-pane is-new" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">orchestrator:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="111.0" y="70.0">cos start --project chief-of-staff</text></svg><figcaption><b>後（resume --new）</b> 新しい会話</figcaption></figure></div>
+  <ul class="note uc-notes"><li>タブは増えない 止まった古いペインは 新しいペインの稼働を確かめてから閉じる</li><li>自分で開いたペインと プログラムが動いているペインは閉じない</li><li>続ける会話がない：新しい会話で起動し 理由を伝える</li></ul>
     <div class="uc-grid">
     <div class="uc-col">
       <h3>プロンプト</h3>
-      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>昨日止まった fix-login を続きから再開して</q></li><li><span class="who">オーナー → オーケストレーター</span><q>上限で止まったリードを別のエージェントに替えて</q></li><li><span class="who">オーナー → パレット</span><q>5 タスクを再開する → 一覧から fix-login（手で閉じて完了）</q></li></ul>
+      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>昨日止まった fix-login を続きから再開して</q></li><li><span class="who">オーナー → オーケストレーター</span><q>fix-login の会話が長くなったので 新しい会話で続けて</q></li><li><span class="who">オーナー → パレット</span><q>3 オーケストレーターを再開する → chief-of-staff・続きから</q></li><li><span class="who">オーナー → オーケストレーター</span><q>上限で止まったリードを別のエージェントに替えて</q></li><li><span class="who">オーナー → パレット</span><q>6 タスクを再開する → 一覧から fix-login（手で閉じて完了）</q></li></ul>
       <h3>コマンド</h3>
-      <pre class="code-block"><code>herdr-cos task resume fix-login --project chief-of-staff --json
+      <pre class="code-block"><code>herdr-cos project resume chief-of-staff --json
+ ├─ cos project show --json     → 稼働中ならそのタブを選ぶだけ
+ ├─ cos start … --resume --print --json   失敗なら何も開かない
+ ├─ 残っているタブの pane.split（なければ tab.new）で cos start … --resume
+ └─ 稼働を確かめて 止まった古いペインを pane.close
+      └─ --new：--resume を付けずに起動
+
+herdr-cos task resume fix-login --project chief-of-staff --json
  ├─ cos task show --json        → リード稼働中ならそのタブを選ぶだけ
  ├─ cos task resume … --role lead --print --json   失敗なら何も開かない
  ├─ タブあり：pane.split で cos task resume fix-login --role lead
  ├─ タブなし：tab.new で同じ argv
  └─ ペイン名 lead:claude
-      └─ 会話 ID で続ける（claude --resume・pi --session-id・codex resume）
+      ├─ 会話 ID で続ける（claude --resume・pi --session-id・codex resume）
+      └─ --new：新しい会話に 依頼・前の報告・進み具合のメモを渡す
 
 herdr-cos task retry fix-login --project chief-of-staff --json
  ├─ リードが作業中・次の候補がない → 何も変えない
  ├─ 止まったまま残るリードのペインを閉じる
  └─ 同じタブの pane.split で cos task resume … --agent codex --retry-of s1
       └─ ペイン名 lead:codex 進み具合のメモと前の報告を引き継ぐ</code></pre>
-      <ul class="note uc-notes"><li>会話 ID がない・エージェントが違う：新しく起動し 前の進み具合と前の報告を最初の指示に入れる</li><li>保存先に会話がない：新しい会話で起動し <code>warnings[]</code> に <code>conversation_missing</code></li><li>片付け後：同じ場所に worktree を作り直す（残っていたブランチか 大元の今の HEAD から） 作り直せなければ何も変えない</li><li>止まった旧リードのペインは閉じない</li></ul>
+      <ul class="note uc-notes"><li>タスクの会話 ID がない・エージェントが違う：<code>--new</code> と同じ</li><li>保存先に会話がない：新しい会話で起動し <code>warnings[]</code> に <code>conversation_missing</code></li><li>片付け後：同じ場所に worktree を作り直す（残っていたブランチか 大元の今の HEAD から） 作り直せなければ何も変えない</li><li>止まった旧リードのペインは閉じない</li></ul>
       <h3>ルール</h3>
-      <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを再開する のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
+      <div class="ve-table-region" tabindex="0" role="region" aria-label="再開する のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td><code>abandoned</code> 以外（<code>done</code>・<code>cleaned</code> を含む）から <code>active</code> に戻して起動 リードのロック使用中は <code>locked</code>（3）</td><td><code>cos-project-task-design.md</code></td></tr>
         <tr><td>同じ役割の直前のセッションが同じエージェントで会話 ID を持てば その会話を続ける</td><td><code>cos-project-task-design.md</code></td></tr>
+        <tr><td>オーケストレーターは範囲ごとに直前の会話を 同じエージェントで続ける</td><td><code>cos start --resume</code>（コア）</td></tr>
         <tr><td>エージェントを省くと直前のセッションのエージェント</td><td><code>cos task resume</code>（コア）</td></tr>
         <tr><td><code>task retry</code> の次の候補と回数の上限</td><td><code>routing.toml</code> の <code>[roles.lead]</code>・<code>[fallback]</code></td></tr>
       </tbody></table></div>
@@ -392,7 +412,7 @@ herdr-cos task retry fix-login --project chief-of-staff --json
       <h3>画面</h3>
       <div class="scr-strip three"><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="前：タブ fix-login のリードは終了している"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="105.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active" x="214.0" y="9" width="83.0" height="21" rx="3"/><text class="scr-t" x="222.0" y="23">fix-login</text><rect class="scr-pane is-stopped" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-stopmark" x="345.0" y="56.0" text-anchor="end">終了</text><text class="scr-cmd" x="111.0" y="70.0">cos task start fix-login --role lead</text></svg><figcaption><b>前</b> リードは終了</figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（タブあり）：同じタブに再開したリードのペインが増える"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="105.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active" x="214.0" y="9" width="83.0" height="21" rx="3"/><text class="scr-t" x="222.0" y="23">fix-login</text><rect class="scr-pane is-stopped" x="104.0" y="40.0" width="122.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-stopmark" x="219.0" y="56.0" text-anchor="end">終了</text><text class="scr-cmd" x="111.0" y="70.0">cos task start</text><text class="scr-cmd" x="111.0" y="81.0">fix-login --role lead</text><rect class="scr-pane is-new" x="230.0" y="40.0" width="122.0" height="158.0" rx="4"/><text class="scr-pn" x="237.0" y="56.0">lead:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="237.0" y="70.0">cos task resume</text><text class="scr-cmd" x="237.0" y="81.0">fix-login --role lead</text></svg><figcaption><b>後（タブあり）</b> 同じタブにペイン</figcaption></figure><div class="scr-arrow" aria-hidden="true">→</div><figure class="scr-fig"><svg class="scr" viewBox="0 0 360 206" role="img" aria-label="後（タブなし）：タブ fix-login を作って cos task resume"><rect class="scr-frame" x="0.5" y="0.5" width="359" height="205" rx="6"/><rect class="scr-side" x="1" y="1" width="96" height="204" rx="5"/><text class="scr-cap" x="10" y="17">スペース</text><rect class="scr-item is-active" x="6" y="26" width="86" height="20" rx="3"/><text class="scr-t" x="12" y="40">chief-of-s…</text><line class="scr-rule" x1="100" y1="32" x2="356" y2="32"/><rect class="scr-tab" x="104.0" y="9" width="105.0" height="21" rx="3"/><text class="scr-t" x="112.0" y="23">orchestrator</text><rect class="scr-tab is-active is-new" x="214.0" y="9" width="95.0" height="21" rx="3"/><text class="scr-t" x="222.0" y="23">fix-login</text><text class="scr-newmark" x="303.0" y="23" text-anchor="end">新</text><rect class="scr-pane is-new" x="104.0" y="40.0" width="248.0" height="158.0" rx="4"/><text class="scr-pn" x="111.0" y="56.0">lead:claude</text><text class="scr-newmark" x="345.0" y="56.0" text-anchor="end">新</text><text class="scr-cmd" x="111.0" y="70.0">cos task resume fix-login --project</text><text class="scr-cmd" x="111.0" y="81.0">chief-of-staff --role lead</text></svg><figcaption><b>後（タブなし）</b></figcaption></figure></div>
       <h3>フォルダ</h3>
-      <pre class="code-block"><code>tasks/fix-login/task.json   status → active・sessions に s2（s1 と同じ会話 ID）
+      <pre class="code-block"><code>tasks/fix-login/task.json   status → active・sessions に s2（s1 と同じ会話 ID --new は別の ID）
 tasks/fix-login/worktrees/… 変化なし（片付け後は ＋ 作り直す）</code></pre>
     </div>
   </div>
@@ -578,7 +598,7 @@ tasks/fix-login/worktrees/… 変化なし</code></pre>
   <div class="uc-grid">
     <div class="uc-col">
       <h3>プロンプト</h3>
-      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>fix-login は取り込んだので片付けて</q></li><li><span class="who">オーナー → パレット</span><q>6 タスクを片付ける → fix-login → 片付ける</q></li></ul>
+      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>fix-login は取り込んだので片付けて</q></li><li><span class="who">オーナー → パレット</span><q>7 タスクを片付ける → fix-login → 片付ける</q></li></ul>
       <h3>コマンド</h3>
       <pre class="code-block"><code>herdr-cos task clean fix-login --project chief-of-staff
  ├─ cos task clean fix-login --json       → 計画（cos.clean-plan/1）
@@ -757,8 +777,10 @@ repos/chief-of-staff/         残る（cos が作ったブランチ task/fix-log
     <tr><th scope="rowgroup" rowspan="1">手で閉じる</th><td rowspan="1">オーナー</td><td rowspan="1">（見張りが task tab-closed を呼ぶ）</td><td>タブだけ閉じたら完了 それ以外は状態を変えない 二重に記録しない</td><td><code>mod-watch.js</code>・<code>herdr-cos task tab-closed</code></td><td>コマンドが強制</td></tr>
     <tr><th scope="rowgroup" rowspan="2">片付け</th><td rowspan="2">オーケストレーター・オーナー</td><td rowspan="2"><code>herdr-cos task clean</code></td><td>オーナーの承認を得てから</td><td><code>skill/orchestrator.md</code>・<code>~/COS/AGENTS.md</code></td><td>最初の指示・自動で読む</td></tr>
     <tr><td>未完了・稼働中・未コミット・未マージなら消さない 未マージのブランチは残す</td><td><code>cos task clean</code></td><td>コマンドが強制</td></tr>
-    <tr><th scope="rowgroup" rowspan="2">再開</th><td rowspan="2">オーケストレーター・オーナー</td><td rowspan="2"><code>herdr-cos task resume</code></td><td>新しく作らずに再開する</td><td><code>skill/orchestrator.md</code></td><td>最初の指示</td></tr>
-    <tr><td>同じ会話に戻す 片付け後は worktree を作り直す <code>abandoned</code> は断る</td><td><code>cos task resume</code></td><td>コマンドが強制</td></tr>
+    <tr><th scope="rowgroup" rowspan="4">再開</th><td rowspan="4">オーケストレーター・オーナー</td><td rowspan="4"><code>herdr-cos project resume・task resume</code></td><td>新しく作らずに再開する</td><td><code>skill/orchestrator.md</code></td><td>最初の指示</td></tr>
+    <tr><td>同じ会話に戻す（<code>--new</code> は新しい会話） 片付け後は worktree を作り直す <code>abandoned</code> は断る</td><td><code>cos task resume</code></td><td>コマンドが強制</td></tr>
+    <tr><td>自分の会話が長くなったら <code>project resume --new</code> をオーナーに勧めてよい</td><td><code>skill/orchestrator.md</code></td><td>最初の指示</td></tr>
+    <tr><td>動いているものは止めない タブを増やさない 利用者のペインは閉じない</td><td><code>herdr-cos project resume</code></td><td>コマンドが強制</td></tr>
     <tr><th scope="rowgroup" rowspan="4">リードを替える</th><td rowspan="4">オーケストレーター</td><td rowspan="4"><code>herdr-cos task retry</code></td><td>上限で止まったら替える 候補が尽きたらオーナーに知らせる</td><td><code>skill/orchestrator.md</code></td><td>最初の指示</td></tr>
     <tr><td>信頼の確認は勝手に承認せず オーナーに確かめる</td><td><code>skill/orchestrator.md</code>・<code>skill/lead.md</code></td><td>最初の指示</td></tr>
     <tr><td>次の候補・<code>max_chain</code></td><td><code>routing.toml</code></td><td>コマンドが強制</td></tr>

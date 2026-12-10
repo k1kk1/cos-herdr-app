@@ -22,6 +22,8 @@
 
 終わったタスクをまた進めるときは、新しく作らずに `herdr-cos task resume <task> --project <slug>` を使う。完了や片付けのあとでも同じ会話に戻れる。
 
+自分の会話が長くなったら、終わらせてから `herdr-cos project resume <slug> --new` で新しい会話にするようオーナーに勧めてよい。
+
 ## しないこと
 
 - リードに任せた実装を、自分で worktree に入って進めない。

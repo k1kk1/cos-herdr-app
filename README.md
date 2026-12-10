@@ -9,10 +9,11 @@ COS（chief-of-staff の `cos`）と Herdr App をつなぐリポジトリです
 ```sh
 herdr-cos setup [--check] [--memory]          # この Mac で使えるようにする（何度実行してもよい）
 herdr-cos project open <slug>                 # スペース <slug> とタブ orchestrator（cos start --project <slug>）
+herdr-cos project resume <slug> [--new]         # 止まったオーケストレーターを前の会話の続きから（--new は新しい会話で）起動
 herdr-cos project new <slug> [--root <path> | --clone <url>] [--name <名前>] [--memory]
 herdr-cos task open <task> [--project <slug>] # タブ <task> で cos task start <task> --role lead
 herdr-cos task new [<task>] --project <slug> [--title <題名>] [--repo <name>]... [--base <ref>] [--brief <file>]
-herdr-cos task resume <task> [--project <slug>]  # 止まったリードを cos task resume で再開（稼働中なら選ぶだけ）。完了・片付け後も同じ
+herdr-cos task resume <task> [--project <slug>] [--new]  # 止まったリードを続きから（--new は新しい会話で）再開。完了・片付け後も同じ
 herdr-cos task retry <task> [--project <slug>]   # 上限などで止まったリードを [roles.lead] の次の候補に替える
 herdr-cos task wait [<task>...] [--project <slug>] [--timeout <秒>]   # 確認待ち・リードの終了や中断・入力待ちになるまで待つ
 herdr-cos task send-back <task> --message-file <file> [--note <要点>] [--project <slug>]   # 足りない点をリードに戻す
@@ -29,7 +30,7 @@ herdr-cos config check                        # routing.toml を検査（問題�
 herdr-cos --skill [--role <役割>]             # 役割ごとの手順（skill/）と利用者の delegation.md
 ```
 
-`--json` を付けると結果を 1 つの JSON で出します。オーケストレーターやリードは端末からこの CLI を使い、オーナーはコマンドパレットの「COS: プロジェクト・タスクを開く／作る／再開する／片付ける…」から開くダイアログで 6 つの操作（プロジェクトを開く・作る、タスクを開く・作る・再開する・片付ける）を選びます。再開では、再開できるタスクが一覧に出ます。片付けでは、消すものと閉じるタブを示して確認します（`y` か「片付ける」で実行）。
+`--json` を付けると結果を 1 つの JSON で出します。オーケストレーターやリードは端末からこの CLI を使い、オーナーはコマンドパレットの「COS: プロジェクト・タスクを開く／作る／再開する／片付ける…」から開くダイアログで 7 つの操作（プロジェクトを開く・作る、オーケストレーターを再開する、タスクを開く・作る・再開する・片付ける）を選びます。2 つの再開では「続きから」か「新しい会話で」を選びます（クリックか、Tab で移って ←→）。タスクの再開では、再開できるタスクが一覧に出ます。片付けでは、消すものと閉じるタブを示して確認します（`y` か「片付ける」で実行）。
 
 `cos` と `herdr-app` は PATH から探し、見つからなければ `~/.local/bin` を見ます。`HERDR_COS_CORE`・`HERDR_COS_HERDR_APP`・`HERDR_COS_HC` で差し替えられます。
 
@@ -39,8 +40,12 @@ herdr-cos --skill [--role <役割>]             # 役割ごとの手順（skill/
 | --- | --- |
 | プロジェクトのスペース | `folder` が作業場所 `~/COS/projects/<slug>` のローカルのスペースを選ぶ。名前を付け直したスペースもそのまま使い、名前は変えない |
 | スペースがない | `space.new`（名前は slug。同じ名前のスペースが別の folder にあれば `<slug>-2` から空いている番号） |
-| オーケストレーター稼働中 | 作らずに、コアのロックの pid を持つ端末（`hc get` の pid とその親プロセスで照合）があるタブを選ぶ。タブ名では判断しないので、停止した `orchestrator` と稼働中の `orchestrator-2` が並んでいても後者を選ぶ。見つからなければスペースだけ選び、タブは選ばない |
-| オーケストレーター停止中 | タブ `orchestrator` を開く。停止した同名タブがあれば残して `orchestrator-2` から番号を付ける |
+| オーケストレーター稼働中 | 作らずに、コアのロックの pid を持つ端末（`hc get` の pid とその親プロセスで照合）があるタブを選ぶ。タブ名では判断しない。見つからなければスペースだけ選び、タブは選ばない |
+| オーケストレーター停止中 | 残っているタブ（前にオーケストレーターを起動したペインのあるタブ。なければ名前が `orchestrator` のタブ）の中で `pane.split` して起動する。古いシェルには何も打ち込まないので、入力途中の文字と混ざらない。稼働を最大 15 秒確かめてから、止まった古いペインを閉じる。確かめられなければ古いペインを残して `not_started`（4）。タブがなければ `orchestrator` を作る |
+| 閉じる古いペイン | `herdr-cos` がオーケストレーターを起動した端末で、いまはシェルだけのもの。利用者が開いたペインと、プログラムが動いているペインは閉じない |
+| `project open`・`project resume --new` | 新しい会話で起動する（`cos start`） |
+| `project resume` | 先に `cos start --resume --print --json` でコアに確かめ、前の会話の続きから起動する。会話がなければ新しい会話になり、理由を `hint` に出す |
+| `resume --new` で稼働中 | 止めずにそのタブを選び、先に終わらせるよう `hint` で伝える（リードも同じ） |
 | リード稼働中 | コアの `lead.pid` を持つ端末のタブを（名前を変えたタブでも）選ぶ。見つからなければスペースだけ選び、同名のタブは選ばず新しくも作らない |
 | リード停止中でタスク名のタブがある（`task open`） | そのタブを選ぶだけ |
 | タブがない（`task open`） | `tab.new {space, name: <task>, folder, argv: cos task start … --role lead}` |
@@ -52,7 +57,14 @@ herdr-cos --skill [--role <役割>]             # 役割ごとの手順（skill/
 
 pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上限にします。全体用タスク（`--global`）は扱いません。
 
-`task resume` で会話を続けるかはコアが決めます。同じ役割の直前のセッションが同じエージェントで会話 ID を持っていればその会話を続け（claude `--resume`・pi `--session-id`・codex `codex resume`）、なければ進み具合のメモと前の報告を最初の指示に入れて新しく起動します。完了（`done`）・片付け（`cleaned`）のあとでも `active` に戻して再開し、片付け後はコアが同じ場所に worktree を作り直します。会話 ID があってもエージェントの保存先に会話がなければ、新しい会話で起動して `warnings[]` に `conversation_missing` を出します。結果の `resume{from, conversation, status, worktrees, agent}` に、どちらになったかと作り直す worktree が出ます。
+### 起動し直し
+
+| | 同じ会話で | 新しい会話で |
+| --- | --- | --- |
+| オーケストレーター | `herdr-cos project resume <slug>` | `herdr-cos project resume <slug> --new` |
+| タスク | `herdr-cos task resume <task>` | `herdr-cos task resume <task> --new` |
+
+`task resume` で会話を続けるかはコアが決めます。同じ役割の直前のセッションが同じエージェントで会話 ID を持っていればその会話を続け（claude `--resume`・pi `--session-id`・codex `codex resume`）、なければ最初の依頼・前の報告・進み具合のメモを最初の指示に入れて新しい会話で起動します。`--new` を付けると、会話があっても同じエージェントの新しい会話で始めます。完了（`done`）・片付け（`cleaned`）のあとでも `active` に戻して再開し、片付け後はコアが同じ場所に worktree を作り直します。会話 ID があってもエージェントの保存先に会話がなければ、新しい会話で起動して `warnings[]` に `conversation_missing` を出します。結果の `resume{from, conversation, status, worktrees, agent}` に、どちらになったかと作り直す worktree が出ます。
 
 タスクのセッション（リード・ワーカー）は、作業フォルダより上にある作業場所の `AGENTS.md` などを読まずに起動します。外すのはコアの `cos task start|resume` で、連携層は何もしません（claude は `claudeMdExcludes`、pi は同梱の拡張、codex・antigravity は元から読まない）。タスクのセッションにも当てたい決まりは作業場所の `AGENTS.task.md` に置きます。
 
