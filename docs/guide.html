@@ -211,7 +211,7 @@ table.rules td:first-child { width: 58%; }
     </tbody></table></div>
   <ul class="note uc-notes">
     <li>パレット「COS: プロジェクト・タスクを開く／作る／再開する／片付ける…」→ ダイアログで 6 操作（プロジェクトを開く・作る タスクを開く・作る・再開する・片付ける）</li>
-    <li>端末から：<code>herdr-cos task resume</code>・<code>worker start</code>・<code>worker close</code>・<code>status</code>・<code>task wait</code>・<code>task send-back</code>・<code>task done</code>・<code>task clean</code>・<code>routing</code>・<code>config check</code>・<code>--skill</code></li>
+    <li>端末から：<code>herdr-cos task resume</code>・<code>task retry</code>・<code>worker start</code>・<code>worker close</code>・<code>status</code>・<code>task wait</code>・<code>task send-back</code>・<code>task done</code>・<code>task clean</code>・<code>routing</code>・<code>config check</code>・<code>--skill</code></li>
     <li>全体用タスク（<code>--global</code>）は扱わない</li>
   </ul>
   <h3>セットアップ</h3>
@@ -364,7 +364,7 @@ tasks/fix-login/worktrees/… 変化なし（既存の worktree で起動）</co
     <div class="uc-grid">
     <div class="uc-col">
       <h3>プロンプト</h3>
-      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>昨日止まった fix-login を続きから再開して</q></li><li><span class="who">オーナー → オーケストレーター</span><q>上限で止まったリードを戻して</q></li><li><span class="who">オーナー → パレット</span><q>5 タスクを再開する → 一覧から fix-login（手で閉じて完了）</q></li></ul>
+      <ul class="prompts"><li><span class="who">オーナー → オーケストレーター</span><q>昨日止まった fix-login を続きから再開して</q></li><li><span class="who">オーナー → オーケストレーター</span><q>上限で止まったリードを別のエージェントに替えて</q></li><li><span class="who">オーナー → パレット</span><q>5 タスクを再開する → 一覧から fix-login（手で閉じて完了）</q></li></ul>
       <h3>コマンド</h3>
       <pre class="code-block"><code>herdr-cos task resume fix-login --project chief-of-staff --json
  ├─ cos task show --json        → リード稼働中ならそのタブを選ぶだけ
@@ -372,13 +372,20 @@ tasks/fix-login/worktrees/… 変化なし（既存の worktree で起動）</co
  ├─ タブあり：pane.split で cos task resume fix-login --role lead
  ├─ タブなし：tab.new で同じ argv
  └─ ペイン名 lead:claude
-      └─ 会話 ID で続ける（claude --resume・pi --session-id・codex resume）</code></pre>
+      └─ 会話 ID で続ける（claude --resume・pi --session-id・codex resume）
+
+herdr-cos task retry fix-login --project chief-of-staff --json
+ ├─ リードが作業中・次の候補がない → 何も変えない
+ ├─ 止まったまま残るリードのペインを閉じる
+ └─ 同じタブの pane.split で cos task resume … --agent codex --retry-of s1
+      └─ ペイン名 lead:codex 進み具合のメモと前の報告を引き継ぐ</code></pre>
       <ul class="note uc-notes"><li>会話 ID がない・エージェントが違う：新しく起動し 前の進み具合と前の報告を最初の指示に入れる</li><li>保存先に会話がない：新しい会話で起動し <code>warnings[]</code> に <code>conversation_missing</code></li><li>片付け後：同じ場所に worktree を作り直す（残っていたブランチか 大元の今の HEAD から） 作り直せなければ何も変えない</li><li>止まった旧リードのペインは閉じない</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを再開する のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td><code>abandoned</code> 以外（<code>done</code>・<code>cleaned</code> を含む）から <code>active</code> に戻して起動 リードのロック使用中は <code>locked</code>（3）</td><td><code>cos-project-task-design.md</code></td></tr>
         <tr><td>同じ役割の直前のセッションが同じエージェントで会話 ID を持てば その会話を続ける</td><td><code>cos-project-task-design.md</code></td></tr>
         <tr><td>エージェントを省くと直前のセッションのエージェント</td><td><code>cos task resume</code>（コア）</td></tr>
+        <tr><td><code>task retry</code> の次の候補と回数の上限</td><td><code>routing.toml</code> の <code>[roles.lead]</code>・<code>[fallback]</code></td></tr>
       </tbody></table></div>
     </div>
     <div class="uc-col">
@@ -411,7 +418,7 @@ tasks/fix-login/worktrees/… 変化なし（片付け後は ＋ 作り直す）
 
 herdr-cos worker close s3 --json
  └─ herdr-app do pane.close {pane: s3 のペイン}</code></pre>
-      <ul class="note uc-notes"><li>同じ役割が稼働中：そのペインを選ぶだけ</li><li><code>--new</code>：<code>review-2</code> として並べて起動</li><li><code>--retry-of &lt;sN&gt;</code>：止まった <code>sN</code> の次の候補で起動</li><li><code>--agent</code>：<code>routing.toml</code> を読まない</li><li><code>worker close</code>：作業中なら閉じない（<code>working</code> 4） リードは対象外（2）</li><li>タスクのタブの外から呼ぶ：<code>not_task_tab</code>（2）で何も開かない</li></ul>
+      <ul class="note uc-notes"><li>同じ役割が稼働中：そのペインを選ぶだけ</li><li><code>--new</code>：<code>review-2</code> として並べて起動</li><li><code>--retry-of &lt;sN&gt;</code>：止まった <code>sN</code> の次の候補で起動 報告を残さず置き換えられた <code>sN</code> は <code>differ_from</code> で数えない</li><li><code>--agent</code>：<code>routing.toml</code> を読まない</li><li><code>worker close</code>：作業中なら閉じない（<code>working</code> 4） リードは対象外（2）</li><li>タスクのタブの外から呼ぶ：<code>not_task_tab</code>（2）で何も開かない</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="ワーカーを起動する のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>役割ごとの候補・<code>differ_from</code>・<code>[fallback] max_chain</code></td><td><code>routing.toml</code></td></tr>
@@ -447,7 +454,7 @@ tasks/fix-login/worktrees/…           リードと共有</code></pre>
 
 chief-of-staff/fix-login [active] 2/5 実装中 — タブ fix-login
   ● s1 lead:claude working  ● s3 review:claude working  ○ s2 impl:codex</code></pre>
-      <ul class="note uc-notes"><li>● 稼働中 ○ 終了 <code>blocked</code>・<code>error</code> は止まっている</li><li>タブを手で閉じた：<code>手で閉じて完了（再開できます）</code> リードが落ちたなど：<code>中断（再開できます）</code></li><li><code>--json</code>：<code>herdr-cos.status/1</code>（<code>running</code>・<code>live.state</code>）</li><li>Herdr App を読めない：<code>live: null</code> でコアの記録だけ</li></ul>
+      <ul class="note uc-notes"><li>● 稼働中 ○ 終了 <code>blocked</code>・<code>error</code> は止まっている</li><li>タブを手で閉じた：<code>手で閉じて完了（再開できます）</code> リードが <code>cos</code> ごと落ちたなど：<code>中断（再開できます）</code></li><li><code>--json</code>：<code>herdr-cos.status/1</code>（<code>running</code>・<code>live.state</code>）</li><li>Herdr App を読めない：<code>live: null</code> でコアの記録だけ</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="状態を確かめる のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>返却を完了条件と照合してから 結論から簡潔に報告</td><td><code>~/COS/AGENTS.md</code></td></tr>
@@ -549,10 +556,10 @@ tasks/fix-login/worktrees/… 変化なし（worktree・ブランチは残る）
       ├─ いちばん新しいリードの端末が消えたタブにある → タスク fix-login
       └─ cos task done fix-login --closed-by tab
            → status: done・events に closed_by: tab</code></pre>
-      <ul class="note uc-notes"><li>確認は出さない 作業中でも完了にする</li><li>完了にしない（中断）：リードだけ終わった・ペインだけ閉じた・スペースごと閉じた・Herdr App の終了・再起動・見張りが動いていない間</li><li><code>task done --close</code>・<code>task clean</code> が閉じたタブは二重に記録しない</li><li>戻す：<a href="#uc-task-resume">タスクを再開する</a></li></ul>
+      <ul class="note uc-notes"><li>確認は出さない 作業中でも完了にする</li><li>リードの CLI だけ終わった：<code>cos</code> が終了を記録し タスクの状態は変わらない</li><li>完了にしない（中断）：リードが <code>cos</code> ごと終わった・ペインだけ閉じた・スペースごと閉じた・Herdr App の終了・再起動・見張りが動いていない間</li><li><code>task done --close</code>・<code>task clean</code> が閉じたタブは二重に記録しない</li><li>戻す：<a href="#uc-task-resume">タスクを再開する</a></li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="タブを手で閉じる のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
-        <tr><td>手で閉じたら完了・それ以外は中断</td><td><code>docs/operation.md</code></td></tr>
+        <tr><td>手で閉じたら完了・それ以外は状態を変えない</td><td><code>docs/operation.md</code></td></tr>
         <tr><td>中断は状態を変えない 次に記録するコマンドが気づいた時刻で閉じる</td><td><code>cos-project-task-design.md</code></td></tr>
       </tbody></table></div>
     </div>
@@ -747,11 +754,15 @@ repos/chief-of-staff/         残る（cos が作ったブランチ task/fix-log
     <tr><td>作業中は閉じない リードは対象外</td><td><code>herdr-cos worker close</code></td><td>コマンドが強制</td></tr>
     <tr><th scope="rowgroup" rowspan="2">完了にして閉じる</th><td rowspan="2">オーケストレーター</td><td rowspan="2"><code>herdr-cos task done --close</code></td><td>報告を確かめてから</td><td><code>skill/orchestrator.md</code></td><td>最初の指示</td></tr>
     <tr><td>作業中は閉じない タスクのタブだけ 止まってから記録</td><td><code>herdr-cos task done</code></td><td>コマンドが強制</td></tr>
-    <tr><th scope="rowgroup" rowspan="1">手で閉じる</th><td rowspan="1">オーナー</td><td rowspan="1">（見張りが task tab-closed を呼ぶ）</td><td>タブだけ閉じたら完了 それ以外は中断 二重に記録しない</td><td><code>mod-watch.js</code>・<code>herdr-cos task tab-closed</code></td><td>コマンドが強制</td></tr>
+    <tr><th scope="rowgroup" rowspan="1">手で閉じる</th><td rowspan="1">オーナー</td><td rowspan="1">（見張りが task tab-closed を呼ぶ）</td><td>タブだけ閉じたら完了 それ以外は状態を変えない 二重に記録しない</td><td><code>mod-watch.js</code>・<code>herdr-cos task tab-closed</code></td><td>コマンドが強制</td></tr>
     <tr><th scope="rowgroup" rowspan="2">片付け</th><td rowspan="2">オーケストレーター・オーナー</td><td rowspan="2"><code>herdr-cos task clean</code></td><td>オーナーの承認を得てから</td><td><code>skill/orchestrator.md</code>・<code>~/COS/AGENTS.md</code></td><td>最初の指示・自動で読む</td></tr>
     <tr><td>未完了・稼働中・未コミット・未マージなら消さない 未マージのブランチは残す</td><td><code>cos task clean</code></td><td>コマンドが強制</td></tr>
     <tr><th scope="rowgroup" rowspan="2">再開</th><td rowspan="2">オーケストレーター・オーナー</td><td rowspan="2"><code>herdr-cos task resume</code></td><td>新しく作らずに再開する</td><td><code>skill/orchestrator.md</code></td><td>最初の指示</td></tr>
     <tr><td>同じ会話に戻す 片付け後は worktree を作り直す <code>abandoned</code> は断る</td><td><code>cos task resume</code></td><td>コマンドが強制</td></tr>
+    <tr><th scope="rowgroup" rowspan="4">リードを替える</th><td rowspan="4">オーケストレーター</td><td rowspan="4"><code>herdr-cos task retry</code></td><td>上限で止まったら替える 候補が尽きたらオーナーに知らせる</td><td><code>skill/orchestrator.md</code></td><td>最初の指示</td></tr>
+    <tr><td>信頼の確認は勝手に承認せず オーナーに確かめる</td><td><code>skill/orchestrator.md</code>・<code>skill/lead.md</code></td><td>最初の指示</td></tr>
+    <tr><td>次の候補・<code>max_chain</code></td><td><code>routing.toml</code></td><td>コマンドが強制</td></tr>
+    <tr><td>作業中は替えない 同じタブで起動 メモと前の報告を渡す</td><td><code>herdr-cos task retry</code>・<code>cos task resume</code></td><td>コマンドが強制</td></tr>
   </tbody></table></div>
 </section>
 

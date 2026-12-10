@@ -13,6 +13,7 @@ herdr-cos project new <slug> [--root <path> | --clone <url>] [--name <名前>] [
 herdr-cos task open <task> [--project <slug>] # タブ <task> で cos task start <task> --role lead
 herdr-cos task new [<task>] --project <slug> [--title <題名>] [--repo <name>]... [--base <ref>] [--brief <file>]
 herdr-cos task resume <task> [--project <slug>]  # 止まったリードを cos task resume で再開（稼働中なら選ぶだけ）。完了・片付け後も同じ
+herdr-cos task retry <task> [--project <slug>]   # 上限などで止まったリードを [roles.lead] の次の候補に替える
 herdr-cos task wait [<task>...] [--project <slug>] [--timeout <秒>]   # 確認待ち・リードの終了や中断・入力待ちになるまで待つ
 herdr-cos task send-back <task> --message-file <file> [--note <要点>] [--project <slug>]   # 足りない点をリードに戻す
 herdr-cos task done <task> [--project <slug>] [--note <文>]   # cos task done。タブは閉じずに示すだけ
@@ -45,6 +46,7 @@ herdr-cos --skill [--role <役割>]             # 役割ごとの手順（skill/
 | タブがない（`task open`） | `tab.new {space, name: <task>, folder, argv: cos task start … --role lead}` |
 | `task resume` でリード稼働中 | `task open` と同じく、そのタブを選ぶだけ（コアは呼ばない） |
 | `task resume` でリード停止中 | 先に `cos task resume <task> --role lead --print --json` でコアに確かめる。タスク名のタブがあればそれを選び、中のペインを `pane.split` で分割して `cos task resume <task> --project <slug> --role lead` を起動する。タブがなければ `tab.new` で同じ argv を起動する |
+| `task retry` | リードが `working` なら何もしない（`working` 4。状態が分からなければ `state_unknown` 4）。次の候補を選び、コアに `--print` で確かめてから、残っているリードのペインを閉じ、止まるのを最大 10 秒待つ。同じタブの中で `pane.split` し、`cos task resume <task> --role lead --agent <次> --retry-of <前>` をログインシェルを通して起動して `lead:<エージェント>` と名付ける。タブにリードのペインしかなければ、閉じてもタブが残るように、起動まで仮のシェルを置く。既に終わっているリードのペインは閉じない |
 | タスク ID がすでにある | コアが終了コード 4 を返し、何も開かない（番号は付けない） |
 | コアが失敗 | Herdr App には何もしない。コアの終了コードを返す |
 
@@ -83,7 +85,8 @@ Mod の見張り（`herdr-cos setup` がレイアウトに置く）は、タス�
 | --- | --- |
 | タスクのタブだけが消え、スペースは残っている | 完了（`closed_by: tab`） |
 | `task done --close`・`task clean`・`worker close` が閉じた | 見張りは何も記録しない（閉じる前に端末ごとの印を `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/closing/` に置く。1 日で消える） |
-| リードだけが終わった・ペインだけ閉じた（タブは残っている） | 記録しない（リードが途中なら中断） |
+| リードの CLI だけが終わった・落ちた（`cos` は残っている） | 見張りは記録しない。`cos` が終了（`session-end` と終了コード）を記録し、タスクの状態は変わらない。中断とは出ず、`task wait` は `lead_stopped` を返す |
+| リードの CLI が `cos` ごと終わった・ペインだけ閉じた（タブは残っている） | 記録しない（中断） |
 | スペースごと消えた（最後のタブを閉じたときを含む）・Herdr App の終了・再起動・hc の停止・見張りが動いていない間 | 記録しない（中断） |
 
 見張りは、1 秒ごとにタブの一覧を前の一覧と比べ（ウィンドウが隠れていても動く）、2 秒後にもスペースが残っているかを確かめてから `herdr-cos task tab-closed` を呼びます。判定に使うのは、そのタスクのいちばん新しいリードの端末（`task.json` の `host_env.HC_TERMINAL_ID`）だけです。それが消えたタブの中にあり、閉じられて終わっていて（`hc get` の `reason: killed`）、コマンドが閉じた印がないときに完了とします。タブ名とワーカーの端末は見ません。
@@ -110,13 +113,13 @@ Mod の見張り（`herdr-cos setup` がレイアウトに置く）は、タス�
 
 利用者の定義は `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml` に置きます。原本例は [config.example/routing.toml](config.example/routing.toml) で、写してから値を自分の端末に合わせます。読めるのは表・文字列・文字列の配列・整数だけです（外部パッケージを使わない限った読み込み）。
 
-新しいリード（`task new`・`task open`）は `[roles.lead]` の先頭の候補で起動します。`routing.toml` か `[roles.lead]` がなければ `cos` の既定のエージェントです。再開（`task resume`）のエージェントはコアが前のセッションから決めます。ワーカー（`worker start`）は次のとおりです。
+新しいリード（`task new`・`task open`）は `[roles.lead]` の先頭の候補で起動します。`routing.toml` か `[roles.lead]` がなければ `cos` の既定のエージェントです。再開（`task resume`）のエージェントはコアが前のセッションから決めます。`task retry` は、止まったリードに下の表の `--retry-of` と同じ決め方を当てて次の候補を選びます。候補が残っていない・上限に達したときは、前のリードを残したまま止まります。別のエージェントは会話を続けられないので、コアが進み具合のメモと前の報告を最初の指示に入れます。ワーカー（`worker start`）は次のとおりです。
 
 | 場面 | 動き |
 | --- | --- |
 | `--agent` を付けた | それを使う（`routing.toml` は読まない） |
 | `--agent` なし | `[roles.<役割>]` の `candidates` を先頭から使う。`impl-2` のような番号付きの役割は `impl` の定義を使う |
-| `differ_from` がある | そのタスクで `differ_from` の役割（番号付きを含む）のセッションが使ったエージェントの候補を飛ばす |
+| `differ_from` がある | そのタスクで `differ_from` の役割（番号付きを含む）のセッションが使ったエージェントの候補を飛ばす。`--retry-of` で置き換えられ、報告を残していないセッション（信頼の確認や上限で始められなかったもの）は数えない |
 | `--retry-of <sN>` | 止まったセッション `sN` のエージェントより後ろの候補から、同じ再試行の連鎖（`retry_of` をたどる）で使っていないエージェントを選ぶ。役割を省くと `sN` の役割 |
 | 連鎖が `[fallback] max_chain` に達した | `retry_limit`（4）で止まる |
 | 候補が残っていない | `no_candidate`（4）で止まる |
