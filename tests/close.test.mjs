@@ -280,10 +280,10 @@ describe("a tab closed by hand", () => {
 
   it("shows in status and comes first among the tasks to resume", async () => {
     const tasks = [
-      { id: "a", project: "demo", status: "done", updated_at: "2026-12-10T12:00:00+09:00" },
-      { id: "b", project: "demo", status: "active", lead_interrupted: true, updated_at: "2026-12-10T11:00:00+09:00" },
-      { id: "c", project: "demo", status: "done", closed_by: "tab", updated_at: "2026-12-10T10:00:00+09:00" },
-      { id: "d", project: "demo", status: "active", lead_running: true },
+      { id: "a", project: "demo", status: "done", lead: { running: false }, updated_at: "2026-12-10T12:00:00+09:00" },
+      { id: "b", project: "demo", status: "active", lead: { running: false }, lead_interrupted: true, updated_at: "2026-12-10T11:00:00+09:00" },
+      { id: "c", project: "demo", status: "done", closed_by: "tab", lead: { running: false }, updated_at: "2026-12-10T10:00:00+09:00" },
+      { id: "d", project: "demo", status: "active", lead: { running: true } },
     ];
     const f = makeFakes({
       spaces: [],

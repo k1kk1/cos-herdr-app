@@ -12,7 +12,7 @@ import { errorReply, makeFakes, projectReply, taskReply } from "./fakes.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROUTING = readFileSync(join(here, "..", "config.example", "routing.toml"), "utf8");
-const ENV = { COS_TASK: "t1", COS_PROJECT: "demo", COS_SESSION: "s1", HERDR_PANE_ID: "pL", HC_TERMINAL_ID: "tL" };
+const ENV = { COS_TASK: "t1", COS_PROJECT: "demo", COS_SESSION: "s1", HC_TERMINAL_ID: "tL" };
 
 const window = () => [
   {
@@ -24,7 +24,7 @@ const window = () => [
   },
 ];
 
-const lead = { id: "s1", role: "lead", agent: "claude", running: true, host_env: { HERDR_PANE_ID: "pL", HC_TERMINAL_ID: "tL" } };
+const lead = { id: "s1", role: "lead", agent: "claude", running: true, host_env: { HC_TERMINAL_ID: "tL" } };
 
 /** A core whose `task show` gains the worker's session once `cos task start` ran in the new pane. */
 function workerCore(sessions, fakesRef) {
@@ -35,7 +35,7 @@ function workerCore(sessions, fakesRef) {
       const split = fakesRef.calls?.herdr.find((c) => c[1] === "pane.split");
       if (split) {
         const reply = fakesRef.state.spaces[0].tabs[0].terminals.at(-1);
-        extra.push({ id: "s2", role: "impl", agent: "codex", running: true, host_env: { HERDR_PANE_ID: reply.pane } });
+        extra.push({ id: "s2", role: "impl", agent: "codex", running: true, host_env: { HC_TERMINAL_ID: reply.terminal } });
       }
       return taskReply("t1", "demo", { status: "active", sessions: [...sessions, ...extra] });
     }
@@ -79,7 +79,7 @@ describe("worker start", () => {
   });
 
   it("selects the running worker of the same role instead of opening another pane", async () => {
-    const impl = { id: "s2", role: "impl", agent: "codex", running: true, host_env: { HERDR_PANE_ID: "pW" } };
+    const impl = { id: "s2", role: "impl", agent: "codex", running: true, host_env: { HC_TERMINAL_ID: "tW" } };
     const spaces = window();
     spaces[0].tabs[0].terminals.push({ terminal: "tW", pane: "pW", name: "impl:codex" });
     const fakes = makeFakes({ spaces, core: { "task show": taskReply("t1", "demo", { status: "active", sessions: [lead, impl] }) } });
@@ -109,7 +109,7 @@ describe("worker start", () => {
 
 describe("worker start options", () => {
   it("--new starts a numbered role beside a running worker of the same role", async () => {
-    const impl = { id: "s2", role: "impl", agent: "codex", running: true, host_env: { HERDR_PANE_ID: "pW" } };
+    const impl = { id: "s2", role: "impl", agent: "codex", running: true, host_env: { HC_TERMINAL_ID: "tW" } };
     const f = setup([lead, impl]);
     const out = await workerStart(f.deps, { role: "impl", agent: "codex", new: true });
     assert.equal(out.worker, "started");
@@ -136,7 +136,7 @@ describe("worker start options", () => {
   it("refuses to split a pane outside the task's tab (the orchestrator's) and opens nothing", async () => {
     const f = setup();
     f.state.spaces[0].tabs.unshift({ id: "tbO", name: "orchestrator", terminals: [{ terminal: "tO", pane: "pO" }] });
-    f.deps.env.HERDR_PANE_ID = "pO";
+    f.deps.env.HC_TERMINAL_ID = "tO";
     let err;
     await workerStart(f.deps, { role: "impl", agent: "codex" }).catch((e) => (err = errorResult(e)));
     assert.equal(err.error.code, "not_task_tab");
@@ -152,26 +152,7 @@ describe("worker start options", () => {
   });
 });
 
-describe("Herdr App panes without HERDR_PANE_ID (live check)", () => {
-  it("finds the caller's pane from HC_TERMINAL_ID and splits it", async () => {
-    const f = setup();
-    delete f.deps.env.HERDR_PANE_ID;
-    const out = await workerStart(f.deps, { role: "impl", agent: "codex" });
-    assert.equal(out.worker, "started");
-    assert.equal(JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]).pane, "pL");
-  });
-
-  it("refuses an HC_TERMINAL_ID in the orchestrator's tab and opens nothing", async () => {
-    const f = setup();
-    f.state.spaces[0].tabs.unshift({ id: "tbO", name: "orchestrator", terminals: [{ terminal: "tO", pane: "pO" }] });
-    f.deps.env = { ...ENV, HC_TERMINAL_ID: "tO" };
-    delete f.deps.env.HERDR_PANE_ID;
-    let err;
-    await workerStart(f.deps, { role: "impl", agent: "codex" }).catch((e) => (err = errorResult(e)));
-    assert.equal(err.error.code, "not_task_tab");
-    assert.equal(f.calls.herdr.filter((c) => c[0] === "do").length, 0);
-  });
-
+describe("status", () => {
   it("status reads the pane name from the terminal's cos.pane label when ls has none", async () => {
     const spaces = window();
     spaces[0].tabs[0].terminals.push({ terminal: "tW", pane: "pW", name: null, status: "working" });
@@ -179,7 +160,7 @@ describe("Herdr App panes without HERDR_PANE_ID (live check)", () => {
     const f = makeFakes({
       spaces,
       core: {
-        "task list": { schema: "cos.task-list/1", ok: true, tasks: [{ id: "t1", project: "demo", status: "active" }] },
+        "task list": { schema: "cos.task-list/1", ok: true, tasks: [{ id: "t1", project: "demo", status: "active", lead: { running: true } }] },
         "task show": taskReply("t1", "demo", { status: "active", sessions: [impl] }),
       },
     });
@@ -187,13 +168,11 @@ describe("Herdr App panes without HERDR_PANE_ID (live check)", () => {
     const out = await status(f.deps, {});
     assert.equal(out.tasks[0].sessions[0].live.name, "impl:codex");
   });
-});
 
-describe("status", () => {
   it("lists open tasks with progress and sessions matched to panes", async () => {
     const spaces = window();
     spaces[0].tabs[0].terminals.push({ terminal: "tW", pane: "pW", name: "impl:codex", status: "idle" });
-    const impl = { id: "s2", role: "impl", agent: "codex", running: false, host_env: { HERDR_PANE_ID: "pW" } };
+    const impl = { id: "s2", role: "impl", agent: "codex", running: false, host_env: { HC_TERMINAL_ID: "tW" } };
     const fakes = makeFakes({
       spaces,
       core: {
@@ -201,9 +180,8 @@ describe("status", () => {
           schema: "cos.task-list/1",
           ok: true,
           tasks: [
-            { id: "t1", project: "demo", status: "active", progress: { done: 2, total: 5, note: "実装中" }, lead_running: true },
-            { id: "old", project: "demo", status: "done" },
-            { id: "legacy", project: "demo", legacy: true },
+            { id: "t1", project: "demo", status: "active", progress: { done: 2, total: 5, note: "実装中" }, lead: { running: true } },
+            { id: "finished", project: "demo", status: "done", lead: { running: false } },
           ],
         },
         "task show": taskReply("t1", "demo", { status: "active", sessions: [lead, impl] }),
@@ -233,7 +211,7 @@ describe("status", () => {
     const fakes = makeFakes({
       spaces,
       core: {
-        "task list": { schema: "cos.task-list/1", ok: true, tasks: [{ id: "t1", project: "demo", status: "active" }] },
+        "task list": { schema: "cos.task-list/1", ok: true, tasks: [{ id: "t1", project: "demo", status: "active", lead: { running: true } }] },
         "task show": taskReply("t1", "demo", { status: "active", sessions: [lead, impl] }),
       },
     });
