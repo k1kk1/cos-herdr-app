@@ -158,6 +158,14 @@ describe("task clean", () => {
     assert.deepEqual(approvalOf(asked, built.args).args, ["task", "clean", "t1", "--project", "demo", "--yes", "--json"]);
   });
 
+  it("says when unmerged commits are already in by content (a squash merge)", async () => {
+    const squashed = plan();
+    squashed.worktrees = [{ ...squashed.worktrees[0], unmerged_commits: 2, content_merged: true }];
+    const f = setup({ ...idle, clean: squashed });
+    const asked = await taskClean(f.deps, "t1", { project: "demo" });
+    assert.match(asked.question, /未マージのコミット 2 件・内容は取り込み済み/);
+  });
+
   it("does nothing when the core's plan is blocked, even with --yes", async () => {
     const f = setup({ ...idle, clean: plan({ blocked_by: [{ kind: "unmerged", repo: "demo" }] }) });
     const err = await failure(taskClean(f.deps, "t1", { project: "demo", yes: true }));

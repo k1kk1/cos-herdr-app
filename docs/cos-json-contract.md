@@ -39,7 +39,7 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 - `task resume` は `cos.launch-plan/1` の `resume.from`・`resume.conversation`・`resume.status`・`resume.worktrees[].path`・`record.agent` だけを結果の `resume` に写します。失敗ならタブもペインも作りません。ルールの除外（`rules`）と会話の再開はコアが起動の中で行い、連携層は argv に足しません。
 - `status` は `cos.task-list/1` の `tasks[]` から `id`・`project`・`title`・`status`・`progress{done,total,note}`・`lead_running`・`lead_interrupted`・`closed_by`・`legacy` を読みます。`task resumable` は `updated_at` も読み、並べ替えに使います。
 - `task wait` は `cos.task/1` の `closed_by` と、タスクの `status`・`progress.note`・`report`、いちばん新しいリードのセッションの `running`・`interrupted`・`host_env` を読みます。
-- `task clean` は `cos.clean-plan/1` の `task`・`project`・`status`・`worktrees[]{path,dirty,unmerged_commits,action}`・`branches[]{repo,branch,action}`・`blocked_by[]{kind,repo,session,role,status}` を読みます。`blocked_by` が空でないか、配列でなければ何もしません。消してよいかはコアが決め、`--yes` のときにコアがもう一度判定します。
+- `task clean` は `cos.clean-plan/1` の `task`・`project`・`status`・`worktrees[]{path,dirty,unmerged_commits,content_merged,action}`・`branches[]{repo,branch,action}`・`blocked_by[]{kind,repo,session,role,status}` を読みます。`blocked_by` が空でないか、配列でなければ何もしません。消してよいかはコアが決め、`--yes` のときにコアがもう一度判定します。
 - `task resume`・`task send-back` は起動後に `cos task show` を最大 15 秒読み、`running: true` のリードのセッションを結果の `session` に入れます（間に合わなければ `null`）。
 - 見張りの `task tab-closed` は、いちばん新しい `role: "lead"` のセッションの `host_env.HC_TERMINAL_ID`・`started_at`・`running` だけを読みます。
 - 閉じるコマンドは `sessions[]` の `running` だけで止まったかを判断します。

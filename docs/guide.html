@@ -580,7 +580,7 @@ tasks/fix-login/worktrees/… 変化なし</code></pre>
  │    端末は [y/N] パレットはダイアログ --yes で省く
  ├─ herdr-app do tab.close {id: fix-login のタブ}
  └─ cos task clean fix-login --yes --json → status: cleaned</code></pre>
-      <ul class="note uc-notes"><li>止まる理由：<code>status</code>（<code>done</code> でない）・<code>running</code>（リードかワーカーが稼働中）・<code>dirty</code>（未コミット）・<code>unmerged</code>（未マージ）</li><li><code>--force</code>：<code>dirty</code>・<code>unmerged</code> だけ無視 コミットは失わない（未マージのブランチは残る どのブランチにもないコミットは <code>-detached</code> に退避）</li><li><code>--keep-branch</code>：取り込み済みのブランチも残す</li><li>取り込み済みかは <code>repos/&lt;repo&gt;</code> の今の HEAD で決まる</li><li>タブを閉じたあとでコアが失敗：その結果を出す</li></ul>
+      <ul class="note uc-notes"><li>止まる理由：<code>status</code>（<code>done</code> でない）・<code>running</code>（リードかワーカーが稼働中）・<code>dirty</code>（未コミット）・<code>unmerged</code>（未マージ）</li><li>squash・rebase で内容が HEAD に入っていれば <code>unmerged</code> でも止めない（ブランチは残る）</li><li><code>--force</code>：<code>unmerged</code> だけ無視 コミットは失わない（未マージのブランチは残る どのブランチにもないコミットは <code>-detached</code> に退避） <code>dirty</code> は <code>--force</code> でも止める</li><li><code>--keep-branch</code>：取り込み済みのブランチも残す</li><li>取り込み済みかは <code>repos/&lt;repo&gt;</code> の今の HEAD で決まる</li><li>タブを閉じたあとでコアが失敗：その結果を出す</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを片付ける のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>片付けは承認を得てから</td><td><code>skill/orchestrator.md</code></td></tr>
