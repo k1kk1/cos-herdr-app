@@ -15,6 +15,8 @@
 
 途中の成果と残りをファイルにまとめ、`herdr-cos worker close <session>` で止まったワーカーを閉じてから（CLI が開いたままだと稼働中とみなされ、次が起動しない）、 `herdr-cos worker start --retry-of <session> --prompt-file <file> --json` を実行する。`retry_limit`・`no_candidate` で断られたら、別の手で続けず `waiting` にして知らせる。切り替えたことは `cos task update --note` と報告に書く。
 
+codex・antigravity・claude は新しいリポジトリで最初に信頼の確認が出る。エージェントが勝手に承認せず、`waiting` にしてオーナーに確かめてもらう。
+
 ## しないこと
 
 - タスクを `done` にしない。片付けない。決めるのはオーケストレーターです。

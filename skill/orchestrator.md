@@ -8,9 +8,12 @@
    | `event` | 次にすること |
    | --- | --- |
    | `waiting` | 3 へ。報告でなく質問なら、答えを書いて 4 のコマンドで返す |
-   | `lead_blocked` | `herdr-cos status --json` で端末を調べ、`hc read <端末>` で何を聞かれているかを読む。許可の判断はオーナーに確かめる |
-   | `lead_stopped`・`lead_interrupted` | 報告があれば 3 へ。なければ `herdr-cos task resume <task> --project <slug>` で続ける |
+   | `lead_blocked` | `herdr-cos status --json` で端末を調べ、`hc read <端末>` で何を聞かれているかを読む。利用上限なら `herdr-cos task retry <task> --project <slug> --json` で次の候補のリードに替え、2 に戻る。許可の判断はオーナーに確かめる |
+   | `lead_stopped`・`lead_interrupted` | 報告があれば 3 へ。なければ `herdr-cos task resume <task> --project <slug>` で続ける。上限で終わっていたら `task retry` で替える |
    | `tab_closed`・`finished` | オーナーか誰かが終わらせた。勝手に再開しない |
+
+   `task retry` が `no_candidate`・`retry_limit` で断られたら、別の手で続けずオーナーに知らせる。
+   codex・antigravity・claude は新しいリポジトリで最初に信頼の確認が出る。エージェントが勝手に承認せず、オーナーに確かめる。
 
 3. **照らし合わせる**：`cos task show <task> --project <slug> --json` の `task.report`（タスクフォルダからのパス）を読み、`brief.md` の Done when を 1 つずつ成果物で確かめる。報告の文章だけで良しとしない。
 4. **差し戻す**：足りなければ、足りない点と求める結果をファイルに書き（1 行目が要点として記録に残る）、`herdr-cos task send-back <task> --project <slug> --message-file <file> --json` を実行して 2 に戻る。リードが止まっていても同じコマンドで再開して渡る。

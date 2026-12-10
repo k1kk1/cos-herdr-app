@@ -160,6 +160,15 @@ describe("chooseAgent", () => {
     assert.equal(chooseAgent({ routing: routing(), role: "review", task: taskReply("t", "p").task }).agent, "claude");
   });
 
+  it("differ_from does not count a session replaced before it reported anything", () => {
+    const pick = (first) => {
+      const sessions = [{ id: "s2", role: "impl", agent: "claude", ...first }, { id: "s3", role: "impl", agent: "codex", retry_of: "s2" }];
+      return chooseAgent({ routing: routing(), role: "review", task: taskReply("t", "p", { sessions }).task }).agent;
+    };
+    assert.equal(pick({ report: null }), "claude");
+    assert.equal(pick({ report: "reports/s2-impl-1.md" }), "antigravity");
+  });
+
   it("--agent wins and needs no routing.toml", () => {
     const c = chooseAgent({ routing: null, role: "impl", agent: "pi", model: "m" });
     assert.deepEqual([c.agent, c.model, c.source], ["pi", "m", "flag"]);

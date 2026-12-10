@@ -79,6 +79,7 @@
 | `herdr-cos task new <task>` | `cos task new --json` | `task open` と同じ |
 | `herdr-cos task open <task>` | `cos task show --json` | プロジェクトのスペースにタブを作りリードを起動 同名タブ・稼働中のリードがあれば選ぶだけ |
 | `herdr-cos task resume <task>` | `cos task show --json` → `cos task resume --role lead --print --json` | リードが稼働中ならそのタブを選ぶだけ 止まっていればタスクのタブ（あれば中のペインを分割 なければ `tab.new`）で `cos task resume <task> --role lead` |
+| `herdr-cos task retry <task>` | `cos task show --json` → `cos task resume --role lead --agent <次> --retry-of <前> --print --json` | リードが作業中なら何もしない 残っているリードのペインを `pane.close` し 同じタブの `pane.split` で次の候補を起動 ペイン名は `lead:<エージェント>` |
 | `herdr-cos task wait [<task>...]` | `cos task show --json` を繰り返す | `herdr-app ls` を読むだけ 確認待ち・リードの終了や中断・入力待ち・完了で戻る |
 | `herdr-cos task send-back <task> --message-file <file>` | `cos task show --json` → `cos task update --status active --note` 止まっていれば `cos task resume --prompt-file` | 動いているリードの端末へ `hc send` 止まっていれば `task resume` と同じ |
 | `herdr-cos worker close <sN>` | `cos task show --json` | そのワーカーのペインを `pane.close` 作業中なら閉じない リードは対象外 |
@@ -124,11 +125,12 @@
 
 ## 手で閉じたとき
 
-**見張りを置いていれば タスクのタブを手で閉じると完了になる それ以外の終わり方は中断になり 状態は変わらない**
+**見張りを置いていれば タスクのタブを手で閉じると完了になる それ以外の終わり方ではタスクの状態は変わらない**
 
 - 完了になる：タスクのタブだけが消え スペースは残っている（作業中でも 確認は出さない `events` に `closed_by: tab`）
-- 中断になる：リードが落ちた・ペインだけ閉じた・スペースごと閉じた（最後のタブを閉じたときを含む）・Herdr App の終了・再起動・見張りが動いていない間に閉じた
-- どちらも `herdr-cos task resume` かダイアログの「タスクを再開する」で同じ会話に戻れる
+- 終了になる：リードの CLI だけが終わった・落ちた（`cos` が見届けて `session-end` と終了コードを記録する 「中断」とは出ず `task wait` は `lead_stopped` を返す）
+- 中断になる：リードの CLI が `cos` ごと終わった・ペインだけ閉じた・スペースごと閉じた（最後のタブを閉じたときを含む）・Herdr App の終了・再起動・見張りが動いていない間に閉じた
+- どれも `herdr-cos task resume` かダイアログの「タスクを再開する」で同じ会話に戻れる
 - コマンドが閉じたタブは見張りが二重に記録しない
 
 ## 状態の分担
@@ -154,8 +156,10 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 
 - 検知：`herdr-cos status` のペインの状態（`blocked`・`error`）と `running: false`・`hc read`
 - 判断：オーケストレーターまたはリードが `routing.toml` の候補の順で次のエージェントを選ぶ（`herdr-cos routing --role <役割>` で順を確かめる）
-- 起動：`herdr-cos worker start --retry-of <s番号> --prompt-file <残りの指示>`（`routing.toml` で次の候補を選び コアが `retry_of` を記録し `show` が `retry_chain` を返す）
+- リード：オーケストレーターが `herdr-cos task retry <task>` で `[roles.lead]` の次の候補に替える（進み具合のメモと前の報告は最初の指示に入る 候補が尽きたら何も変えない）
+- ワーカー：リードが `herdr-cos worker start --retry-of <s番号> --prompt-file <残りの指示>`（`routing.toml` で次の候補を選び コアが `retry_of` を記録し `show` が `retry_chain` を返す）
 - 連鎖の上限は `routing.toml` の `[fallback] max_chain`（例 3） 自動の切り替えはしない
+- 信頼の確認：codex・antigravity・claude は新しいリポジトリで最初に出る エージェントが勝手に承認せず オーナーに確かめる
 
 ## ルールとモデル定義の置き場所
 
@@ -172,7 +176,7 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 | `~/.cos/config.toml` | 学習・要約の実行役（`[functions.*]`）・ホストなしで起動するときの既定のエージェント（`[default]`・`[projects.<slug>]`・`[agents.<agent>]`） |
 
 - 新しいリード（`task new`・`task open`）は `[roles.lead]` の先頭の候補で起動する なければ `config.toml` の既定 再開はコアが前のセッションのエージェントを使う
-- Herdr App では `herdr-cos worker start` が `routing.toml` から選んで `--agent`・`--model`・`--effort` を必ず明示し `config.toml` の既定を上書きする `--agent` を付ければそれを使う `differ_from` の役割（例 review は impl）と同じエージェントの候補は飛ばす
+- Herdr App では `herdr-cos worker start` が `routing.toml` から選んで `--agent`・`--model`・`--effort` を必ず明示し `config.toml` の既定を上書きする `--agent` を付ければそれを使う `differ_from` の役割（例 review は impl）と同じエージェントの候補は飛ばす（`--retry-of` で置き換えられ報告を残していないセッションは数えない）
 - hc のテンプレート（`~/.config/herdr-core/templates/`）は役割の定義に使わない（切り替えの順を持てないため）
 - `routing.toml` の検査は `herdr-cos config check` 役割ごとの解決結果は `herdr-cos routing --json`
 
