@@ -4,7 +4,6 @@ import {
   HerdrCosError,
   deriveTaskId,
   errorResult,
-  leadRunning,
   planProjectOpen,
   planTaskOpen,
   readCoreReply,
@@ -52,13 +51,6 @@ describe("core JSON contract", () => {
       () => readCoreReply({ code: 3, stdout: "busy", stderr: "lock" }, "cos.task", "x"),
       (e) => e.code === "core_output" && e.exit === 3,
     );
-  });
-
-  it("reads a running lead from lead.running or a running lead session", () => {
-    assert.equal(leadRunning({ lead: { running: true } }), true);
-    assert.equal(leadRunning({ lead: { running: false }, sessions: [{ role: "lead", running: true }] }), false);
-    assert.equal(leadRunning({ sessions: [{ role: "lead", running: true }] }), true);
-    assert.equal(leadRunning({ sessions: [{ role: "lead", ended_at: null }] }), false);
   });
 });
 

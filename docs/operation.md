@@ -14,7 +14,7 @@
 
 | 用語 | 意味 |
 | --- | --- |
-| Herdr App | デスクトップアプリ `herdr-app` と端末を保持する `hc`（herdr-core）の組み合わせ 旧 TUI の `herdr`（0.9.5）とは別物 |
+| Herdr App | デスクトップアプリ `herdr-app` と端末を保持する `hc`（herdr-core）の組み合わせ |
 | スペース | Herdr App の作業単位 |
 | hc 端末 | `hc` が保持する端末 `t7` のような ID・親子関係・ラベルを持つ |
 | リード | タスクのタブで最初に動くエージェント |
@@ -64,7 +64,7 @@
 - タスク ID：`tasks/<task>/` が既にあればコアが終了コード 4 を返し 連携層は自動で番号を付けない
 - タスクのタブ：同じスペースに同名タブがあれば既存を選ぶ
 - ペイン：同じタブで同じ `<役割>:<エージェント>` が稼働中なら `<役割>-2:<エージェント>` の形で番号を付ける 終了済みのペインは残す
-- 判定はコアのロックの pid とセッションの `host_env`（`HERDR_PANE_ID`・`HC_TERMINAL_ID`）で行い 名前は表示用に限る
+- 判定はコアのロックの pid とセッションの `host_env.HC_TERMINAL_ID`で行い 名前は表示用に限る
 - 利用者が付け直した名前は上書きしない（作成時に 1 回だけ付ける）
 
 ## 連携層のコマンド
@@ -84,7 +84,7 @@
 | `herdr-cos task wait [<task>...]` | `cos task show --json` を繰り返す | `herdr-app ls` を読むだけ 確認待ち・リードの終了や中断・入力待ち・完了で戻る |
 | `herdr-cos task send-back <task> --message-file <file>` | `cos task show --json` → `cos task update --status active --note` 止まっていれば `cos task resume --prompt-file` | 動いているリードの端末へ `hc send` 止まっていれば `task resume` と同じ |
 | `herdr-cos worker close <sN>` | `cos task show --json` | そのワーカーのペインを `pane.close` 作業中なら閉じない リードは対象外 |
-| `herdr-cos worker start --role <役割>` | `cos task show --json` → `cos task start --print --json` | 呼び出し元のペイン（`HC_TERMINAL_ID` から `herdr-app ls` で引く `HERDR_PANE_ID` があればそれ）を `pane.split` で分割し `cos task start --role <役割> --agent <a> --parent $COS_SESSION` を起動 ペイン名は `<役割>:<エージェント>` 同じ役割が稼働中ならそのペインを選ぶだけ（`--new` で `impl-2` などとして並べる） `--prompt-file`・`--retry-of` は `cos task start` へそのまま渡す 呼び出し元がタスクのタブでなければ何も開かない |
+| `herdr-cos worker start --role <役割>` | `cos task show --json` → `cos task start --print --json` | 呼び出し元のペイン（`HC_TERMINAL_ID` から `herdr-app ls` で引く）を `pane.split` で分割し `cos task start --role <役割> --agent <a> --parent $COS_SESSION` を起動 ペイン名は `<役割>:<エージェント>` 同じ役割が稼働中ならそのペインを選ぶだけ（`--new` で `impl-2` などとして並べる） `--prompt-file`・`--retry-of` は `cos task start` へそのまま渡す 呼び出し元がタスクのタブでなければ何も開かない |
 | `herdr-cos status` | `cos task list --json`・`cos task show --json` | `herdr-app ls` を読み セッションの `host_env` のペインと突き合わせる |
 | `herdr-cos task done <task>` | `cos task done --json` | タスクのタブを示すだけ（閉じるかはオーナーに確認する 自動で閉じない） |
 | `herdr-cos task done <task> --close` | `cos task show --json` → `cos task done --json` | 作業中のものがなければタスクのタブを `tab.close` し 全部止まってから完了を記録する |
@@ -211,7 +211,7 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 - 続けられないときと `--new` のときは新しい会話で起動し 最初の指示に再開であること・前のセッション ID・`progress.note`・前の報告・最初の依頼の内容を入れる（オーケストレーターは通常の起動と同じ指示）
 - 完了・片付けのあとでも再開できる 片付け後はコアが同じ場所に worktree を作り直す（残っていたブランチか 大元の今の HEAD から） `abandoned` は再開できない
 - 会話 ID があってもエージェントの保存先に会話がなければ 新しい会話で起動し `warnings[]` に `conversation_missing` を出す（端末にも 1 行）
-- 再開したリードのペインは `lead:<エージェント>` と名付ける 止まった旧リードのペインは閉じない
+- 再開したリードのペインは `lead:<エージェント>` と名付ける 止まったリードのペインは閉じない
 - `herdr-cos task resume` の結果の `resume{from, conversation, status, worktrees, agent}` がどちらになったかを示す
 
 ## Orca との違い

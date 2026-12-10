@@ -18,7 +18,6 @@ let app;
 let rules;
 let deps;
 let layout;
-let options;
 
 const put = (path, text) => {
   mkdirSync(dirname(path), { recursive: true });
@@ -48,7 +47,6 @@ beforeEach(() => {
   put(join(home, "bin", "claude"), "");
   chmodSync(join(home, "bin", "claude"), 0o755);
   layout = "main";
-  options = "--prompt-file --resume --guide-file --new --closed-by --yes";
   const out = (data) => ({ code: 0, stdout: typeof data === "string" ? data : JSON.stringify(data), stderr: "" });
   const project = { slug: "cos-herdr-app", workspace, memory_id: "cos-herdr-app" };
   deps = {
@@ -58,7 +56,6 @@ beforeEach(() => {
     repoRoot: repo,
     sleep: async () => {},
     runCos: async (args) => {
-      if (args.includes("--help")) return out(options);
       if (args[0] === "hook") return out(`hook status: agent=${args[2]} installed=yes mcp=yes scope=cwd`);
       if (args[0] === "start") return out({ schema: "cos.launch-plan/1", ok: true });
       if (args[1] === "list") return out({ schema: "cos.project-list/1", ok: true, projects: existsSync(join(workspace, "project.md")) ? [project] : [] });
@@ -163,14 +160,15 @@ describe("setup", () => {
     assert.equal(readFileSync(join(app, "layouts", "odd.json"), "utf8"), '{"id":"root","type":"stack","floating":{}}');
   });
 
-  it("writes nothing with an old cos or from a clone outside a project's repos/", async () => {
-    options = "--yes";
+  it("writes nothing without cos or from a clone outside a project's repos/", async () => {
+    const { runCos } = deps;
+    deps.runCos = async () => ({ code: 127, stdout: "", stderr: "cos: not found" });
     let before = tree();
-    const oldCos = await setup(deps);
-    assert.deepEqual([states(oldCos).cos, states(oldCos).mod_link, oldCos.exit], ["missing", "skipped", 2]);
+    const noCos = await setup(deps);
+    assert.deepEqual([states(noCos).cos, states(noCos).mod_link, noCos.exit], ["missing", "skipped", 2]);
     assert.deepEqual(tree(), before);
 
-    options = "--prompt-file --resume --guide-file --new --closed-by --yes";
+    deps.runCos = runCos;
     deps.repoRoot = join(home, "src", "cos-herdr-app");
     cpSync(repo, deps.repoRoot, { recursive: true });
     before = tree();

@@ -257,14 +257,11 @@ describe("config check", () => {
     assert.equal(r.exit, 2);
     assert.deepEqual(r.problems, [{ where: "models.hermes.agent", message: "エージェント hermes は cos が起動に対応していない" }]);
     assert.deepEqual(calls[0], ["start", "--global", "--agent", "claude", "--print", "--json"]);
-    assert.ok(r.agents.every((a) => a.checked_by === "core"));
+    assert.deepEqual(r.agents.filter((a) => !a.known), [{ agent: "hermes", known: false }]);
   });
 
-  it("falls back to the fixed list when the core cannot answer", async () => {
-    const { deps } = makeDeps({ files: { [ROUTING]: SAMPLE } });
-    const r = await configCheck(deps);
-    assert.equal(r.ok, true);
-    assert.ok(r.agents.every((a) => a.checked_by === "fixed_list" && a.known));
+  it("fails when the core cannot answer", async () => {
+    await assert.rejects(configCheck(makeDeps({ files: { [ROUTING]: SAMPLE } }).deps), (e) => e.code === "core_output");
   });
 });
 
