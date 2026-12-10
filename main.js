@@ -19,8 +19,10 @@ import {
   notify,
   panes,
   props,
+  readTextFile,
   spaces,
   theme,
+  writeTextFile,
 } from "herdr";
 import {
   MOD_NAME,
@@ -36,7 +38,18 @@ import {
   runCli,
   successNotice,
 } from "./mod-logic.js";
-import { SETTLE_MS, WATCH_MS, closedTabs, readTabs, tabClosedArgs } from "./mod-watch.js";
+import {
+  BEAT_MS,
+  SETTLE_MS,
+  TRY_ARGS,
+  TRY_MS,
+  WATCH_FILE,
+  WATCH_MS,
+  beatText,
+  closedTabs,
+  readTabs,
+  tabClosedArgs,
+} from "./mod-watch.js";
 
 const LAST_OP_KEY = "herdr-cos.lastOp";
 const FIELD_ORDER = ["name", "project", "title"];
@@ -54,6 +67,9 @@ export default class Cos extends View {
   init(initial, cx) {
     this.watching = (initial ?? props())?.role === "watch";
     this.tabs = null;
+    this.cli = null; // how the watcher's last herdr-cos went
+    this.beatAt = -Infinity;
+    this.triedAt = -Infinity;
     if (!this.watching) this.initDialog(cx);
     // Not from render: Herdr App does not render while its window is hidden, but timers run.
     else if (!checking()) cx.timer.every(WATCH_MS, (cx) => this.watch(cx));
@@ -73,7 +89,7 @@ export default class Cos extends View {
       cx.timer.after(SETTLE_MS, (cx) => {
         if (closedTabs(alone, live()).length === 0) return; // the whole space went, or the layout did
         cx.spawn(async () => {
-          const res = await cli(tabClosedArgs(tab));
+          const res = await this.runWatched(tabClosedArgs(tab));
           if (!res.ok) {
             notify({ title: `タブ ${tab.name}`, body: `完了を記録できませんでした\n${res.error}`, level: "warning" });
           } else if (res.result.recorded) {
@@ -87,6 +103,30 @@ export default class Cos extends View {
         });
       });
     }
+    const at = Date.now();
+    if (at - this.triedAt >= TRY_MS) {
+      this.triedAt = at;
+      cx.spawn(() => this.runWatched(TRY_ARGS));
+    }
+    if (at - this.beatAt >= BEAT_MS) {
+      this.beatAt = at;
+      cx.spawn(() => this.beat());
+    }
+  }
+
+  /** Runs herdr-cos for the watcher and leaves how it went where `herdr-cos setup` looks. */
+  async runWatched(args) {
+    const res = await cli(args);
+    this.cli = { ok: res.ok, at: new Date().toISOString(), error: res.ok ? null : res.error };
+    await this.beat();
+    return res;
+  }
+
+  async beat() {
+    const path = `${appHome().replace(/\/+$/, "")}/${WATCH_FILE}`;
+    try {
+      await writeTextFile(path, beatText({ at: new Date(), reading: this.tabs !== null, cli: this.cli }), await readTextFile(path));
+    } catch {} // another copy wrote first, or there is no cos/ yet: the next beat tries again
   }
 
   initDialog(cx) {

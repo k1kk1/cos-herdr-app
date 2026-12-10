@@ -225,6 +225,22 @@ describe("status", () => {
     );
     assert.match(statusSummary(out), /demo\/t1 \[active\] 2\/5 実装中 — タブ t1/);
   });
+
+  it("tells a session that started but has not responded (codex on its trust question)", async () => {
+    const spaces = window();
+    spaces[0].tabs[0].terminals.push({ terminal: "tW", pane: "pW", name: "impl:codex", status: null });
+    const impl = { id: "s2", role: "impl", agent: "codex", running: true, host_env: { HC_TERMINAL_ID: "tW" } };
+    const fakes = makeFakes({
+      spaces,
+      core: {
+        "task list": { schema: "cos.task-list/1", ok: true, tasks: [{ id: "t1", project: "demo", status: "active" }] },
+        "task show": taskReply("t1", "demo", { status: "active", sessions: [lead, impl] }),
+      },
+    });
+    const out = await status(fakes.deps, {});
+    assert.deepEqual(out.tasks[0].sessions.map((s) => s.no_response), [false, true]);
+    assert.match(statusSummary(out), /s2 impl:codex まだ応答なし（hc read tW）/);
+  });
 });
 
 describe("task done", () => {

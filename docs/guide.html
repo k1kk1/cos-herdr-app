@@ -221,6 +221,7 @@ cos project new cos-herdr-app --clone https://github.com/k1kk1/cos-herdr-app.git
 ~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos setup</code></pre>
   <ul class="note uc-notes">
     <li>そろうもの：Mod と CLI のリンク・<code>routing.toml</code>・手で閉じたタブの見張り（レイアウト）・<code>~/COS/AGENTS.md</code> の「Herdr App での委任」の節</li>
+    <li><code>herdr-cos setup --check</code>：何も変えずに確かめる 見張りが動いているか・<code>herdr-cos</code> を実行できるかも見る</li>
     <li>変えないもの：別の場所を指すリンク・既にある <code>routing.toml</code>・目印の外の文章</li>
     <li>示すだけ：<code>cos</code> の更新・<code>cos hook install &lt;agent&gt;</code></li>
   </ul>
@@ -474,7 +475,7 @@ tasks/fix-login/worktrees/…           リードと共有</code></pre>
 
 chief-of-staff/fix-login [active] 2/5 実装中 — タブ fix-login
   ● s1 lead:claude working  ● s3 review:claude working  ○ s2 impl:codex</code></pre>
-      <ul class="note uc-notes"><li>● 稼働中 ○ 終了 <code>blocked</code>・<code>error</code> は止まっている</li><li>タブを手で閉じた：<code>手で閉じて完了（再開できます）</code> リードが <code>cos</code> ごと落ちたなど：<code>中断（再開できます）</code></li><li><code>--json</code>：<code>herdr-cos.status/1</code>（<code>running</code>・<code>live.state</code>）</li><li>Herdr App を読めない：<code>live: null</code> でコアの記録だけ</li></ul>
+      <ul class="note uc-notes"><li>● 稼働中 ○ 終了 <code>blocked</code>・<code>error</code> は止まっている</li><li><code>まだ応答なし</code>：起動したが エージェントがまだ状態を返していない 1 分たっても同じなら <code>hc read &lt;端末&gt;</code> で画面を確かめる（信頼や hook の確認で止まっていることがある）</li><li>タブを手で閉じた：<code>手で閉じて完了（再開できます）</code> リードが <code>cos</code> ごと落ちたなど：<code>中断（再開できます）</code></li><li><code>--json</code>：<code>herdr-cos.status/1</code>（<code>running</code>・<code>live.state</code>・<code>no_response</code>）</li><li>Herdr App を読めない：<code>live: null</code> でコアの記録だけ</li></ul>
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="状態を確かめる のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>返却を完了条件と照合してから 結論から簡潔に報告</td><td><code>~/COS/AGENTS.md</code></td></tr>

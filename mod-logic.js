@@ -124,7 +124,7 @@ export function guessProjectSlug(folder) {
 
 /**
  * Node programs to try, in order: PATH, then the usual install places (the
- * macOS GUI PATH often lacks mise/Homebrew), then a login shell.
+ * macOS GUI PATH often lacks mise/Homebrew). See findNode for any other place.
  * @param {string} homeDir
  * @param {string[]} scriptArgs bin path and its arguments
  */
@@ -141,8 +141,21 @@ export function nodeCandidates(homeDir, scriptArgs) {
     list.push({ command: `${h}/.volta/bin/node`, args: [...scriptArgs] });
     list.push({ command: `${h}/.asdf/shims/node`, args: [...scriptArgs] });
   }
-  list.push({ command: "/bin/zsh", args: ["-lc", 'exec node "$@"', "zsh", ...scriptArgs] });
   return list;
+}
+
+/**
+ * Where the person's own shell finds node, or null. Interactive (-i), since
+ * version managers are often set up in .zshrc, which a plain login shell skips.
+ * Only the marked line is read: .zshrc may print things of its own.
+ */
+async function findNode(exec) {
+  try {
+    const res = await exec("/bin/zsh", ["-lic", 'printf "\\nherdr-cos-node=%s\\n" "$(whence -p node)"'], { timeout: 20000 });
+    return /^herdr-cos-node=(\/.+)$/m.exec(String(res.stdout ?? ""))?.[1] ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -153,17 +166,21 @@ export function nodeCandidates(homeDir, scriptArgs) {
  */
 export async function runCli({ exec, homeDir, binPath, args, timeout = 600000 }) {
   let lastError = "node が見つかりません";
-  for (const c of nodeCandidates(homeDir, [binPath, ...args])) {
+  const script = [binPath, ...args];
+  const candidates = nodeCandidates(homeDir, script);
+  for (let i = 0; i <= candidates.length; i++) {
+    let c = candidates[i];
+    if (!c) {
+      const command = await findNode(exec);
+      if (!command) return { ok: false, error: "node が見つかりません", result: null };
+      c = { command, args: script };
+    }
     let res;
     try {
       res = await exec(c.command, c.args, { timeout });
     } catch (err) {
       lastError = String(err?.message ?? err);
       continue;
-    }
-    // A login shell without node exits 127; try nothing further after it.
-    if (res.code === 127 && c.command === "/bin/zsh") {
-      return { ok: false, error: "node が見つかりません", result: null };
     }
     let result = null;
     try {

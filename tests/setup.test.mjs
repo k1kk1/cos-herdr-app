@@ -8,6 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { beatText } from "../mod-watch.js";
 import { RULES_BLOCK, RULES_END, RULES_START, WATCH_BLOCK, setup, setupSummary } from "../lib/setup.js";
 
 const source = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,6 +31,8 @@ const tree = (dir = home) =>
     .map((p) => [p, lstatSync(p).isSymbolicLink() ? readlinkSync(p) : lstatSync(p).isFile() ? readFileSync(p, "utf8") : "dir"]);
 const states = (r) => Object.fromEntries(r.steps.map((s) => [s.name, s.state]));
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
+const beat = (ago, cli = { ok: true, at: "x", error: null }) =>
+  put(join(app, "cos", "watch.json"), beatText({ at: new Date(Date.now() - ago), reading: true, cli }));
 const ROOT = { id: "root", type: "row", children: [{ id: "main", type: "block", content: { tab: "active" } }] };
 
 beforeEach(() => {
@@ -53,6 +56,7 @@ beforeEach(() => {
     homeDir: home,
     env: { PATH: `${join(home, "bin")}:${join(home, ".local", "bin")}` },
     repoRoot: repo,
+    sleep: async () => {},
     runCos: async (args) => {
       if (args.includes("--help")) return out(options);
       if (args[0] === "hook") return out(`hook status: agent=${args[2]} installed=yes mcp=yes scope=cwd`);
@@ -92,10 +96,24 @@ describe("setup", () => {
     assert.deepEqual(json(join(app, "layouts", "main-cos.json")), { ...ROOT, floating: [WATCH_BLOCK] });
     assert.equal(readFileSync(rules, "utf8"), `# 雛形\n\n${RULES_BLOCK}\n`);
 
+    beat(0);
     const before = tree();
     const second = await setup(deps);
     assert.deepEqual(new Set(Object.values(states(second))), new Set(["ok"]));
     assert.deepEqual(tree(), before);
+  });
+
+  it("--check tells a watcher that is placed but not running, or can't run herdr-cos", async () => {
+    await setup(deps);
+    const watcher = async () => (await setup(deps, { check: true })).steps.find((s) => s.name === "watcher");
+    const never = await watcher();
+    assert.deepEqual([never.state, /動いていません.*記録なし/.test(never.detail), /touch -h/.test(never.hint)], ["missing", true, true]);
+    beat(10 * 60 * 1000);
+    assert.match((await watcher()).detail, /動いていません/);
+    beat(1000, { ok: false, at: "x", error: "node が見つかりません" });
+    assert.match((await watcher()).detail, /herdr-cos を実行できません.*node が見つかりません/);
+    beat(1000);
+    assert.equal((await watcher()).state, "ok");
   });
 
   it("--check writes nothing", async () => {

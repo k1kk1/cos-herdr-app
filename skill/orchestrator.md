@@ -2,7 +2,7 @@
 
 依頼を整理してタスクにし、リードに任せ、返ってきた報告を確かめて終える役です。操作は `herdr-cos` と `cos` のコマンドで行います。
 
-1. **頼む**：Goal・Context・Constraints・Done when を `brief.md` に書き、`herdr-cos task new <task> --project <slug> --title <題名> --brief brief.md --json` を実行する。タスクのタブが開き、リードが起動する。
+1. **頼む**：Goal・Context・Constraints・Done when を `brief.md` に書き、`herdr-cos task new <task> --project <slug> --title <題名> --brief brief.md --json` を実行する。タスクのタブが開き、リードが起動する。起動から 1 分後に `herdr-cos status --project <slug> --json` を見て、リードが `no_response: true`（起動したが、まだ応答がない）なら `hc read <端末>` で画面を読む。信頼や hook の確認で止まっていたら、承認せずオーナーに確かめる。`task resume`・`task retry` で起動したときも同じ。
 2. **待つ**：`herdr-cos task wait <task>... --project <slug> --timeout 540 --json`。戻ったら `tasks[].event` で次を決める。`timed_out: true` なら `herdr-cos status --project <slug>` で様子を見て、もう一度待つ。
 
    | `event` | 次にすること |

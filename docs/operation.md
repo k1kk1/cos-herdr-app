@@ -31,7 +31,7 @@
 4. `→` で示された手順（`cos hook install <agent>` など）を行い もう一度 `herdr-cos setup`
 
 - そろうもの：Mod と CLI のリンク・`routing.toml`・手で閉じたタブの見張り・`~/COS/AGENTS.md` の「Herdr App での委任」の節
-- `herdr-cos setup --check`：何も変えずに確かめる
+- `herdr-cos setup --check`：何も変えずに確かめる 見張りは置いてあるかに加えて 動いているか・`herdr-cos` を実行できるかも見る
 
 ## 画面との対応
 
@@ -45,7 +45,7 @@
 - タブとペインの `argv` は常に `cos` コマンドにする（ロック・作業フォルダ・記録・ルールの除外をコアが担う）
 - ペインの作業フォルダはコアが決める（`pane.split` に `folder` 引数がないため `cos task start` が移る）
 - `pane.split` は argv をそのまま実行するので 連携層が `/bin/zsh -lic '"$@"; exec "$0" -li'` で包む（`tab.new` と同じ包み方 ログインシェルの PATH がないとフックが動かない） 向きの指定は実機では効かず Herdr App のレイアウトが決める
-- リードもワーカーも hc の親子にはならないので `hc wait --children` は使えない 待ち合わせは `worker start --json` の `placement.terminal` を `hc wait <端末>` で端末ごとに待ち 戻ったら `herdr-cos status` で `running`・`live.state` を確かめる 連絡は端末を指定した `hc send` で行う
+- リードもワーカーも hc の親子にはならないので `hc wait --children` は使えない 待ち合わせは `worker start --json` の `placement.terminal` を `hc wait <端末>` で端末ごとに待ち 戻ったら `herdr-cos status` で `running`・`live.state` を確かめる 起動から 1 分たっても `no_response: true`（起動したがまだ応答がない）なら `hc read <端末>` で画面を読む 信頼や hook の確認は自動で承認しない 連絡は端末を指定した `hc send` で行う
 - 孫ワーカーの起動はタスクの依頼に書かれたときだけ行う
 
 ### 命名
