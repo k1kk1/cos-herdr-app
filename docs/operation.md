@@ -23,10 +23,10 @@
 
 ## セットアップ
 
-**clone と COS への登録は `cos project new` 残りは `herdr-cos setup` を 1 回** 確かめる項目と変えないものは [README のセットアップ](../README.md#セットアップ)
+**clone と COS への登録は `cos project new` 残りは `herdr-cos setup` を 1 回** 確かめる項目と変えないものは [README のセットアップの詳細](../README.md#セットアップの詳細)
 
 1. 前提：chief-of-staff の `cos`・Herdr App・Node が入っていて Herdr App を開いている
-2. `cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --memory`
+2. `cos project new cos-herdr-app --clone https://github.com/k1kk1/cos-herdr-app.git --memory`
 3. `~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos setup`
 4. `→` で示された手順（`cos hook install <agent>` など）を行い もう一度 `herdr-cos setup`
 

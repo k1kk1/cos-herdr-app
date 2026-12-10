@@ -1,8 +1,38 @@
 # cos-herdr-app
 
-COS（chief-of-staff の `cos`）と Herdr App をつなぐリポジトリです。COS のプロジェクトを Herdr App のスペース、タスクをタブとして開く連携層です。CLI `bin/herdr-cos`（Node）と、それを呼ぶ Mod でできています。プロジェクト・タスク・ロック・記録はコアの `cos` が持ち、ここではスペースとタブを探すか作り、その中で `cos` を起動するだけです。コアとの JSON 契約は [docs/cos-json-contract.md](docs/cos-json-contract.md) にあります。Herdr App での運用（画面との対応・命名・状態の分担・ルールの置き場所）は [docs/operation.md](docs/operation.md)、依頼ごとの動きの図解は [docs/guide.html](docs/guide.html) にあります。
+AI エージェントに頼んだ仕事を、[Herdr App](https://herdr.dev) の画面で進めるための連携ツールです。[chief-of-staff](https://github.com/k1kk1/chief-of-staff) の `cos` が管理するプロジェクトを Herdr App のスペース、タスクをタブ、手伝うエージェントをタブの中のペインとして開きます。
 
-動かすには chief-of-staff の `cos`（`cos project`・`cos task` を持つ版）と Herdr App（`herdr-app`）が必要です。COS 本体の仕様と開発は chief-of-staff、ほかの Herdr 用 Mod とプラグインは herdr-plugins にあります。
+- プロジェクトを開くと、依頼を受けて割り振るエージェント（オーケストレーター）が起動します。
+- オーケストレーターがタスクを作ると、新しいタブでそのタスクの担当（リード）が起動し、必要に応じてワーカーを増やします。
+- 止まったエージェントは、前の会話の続きからでも、新しい会話でも起動し直せます。
+
+端末で使う CLI `herdr-cos` と、コマンドパレットから開くダイアログ（Herdr App の Mod）が入っています。
+
+## 必要なもの
+
+- [Herdr App](https://herdr.dev)（`herdr-app` と `hc`）を入れた Mac
+- [chief-of-staff](https://github.com/k1kk1/chief-of-staff) の `cos`（`~/.cos/config.toml` と `~/.cos/memory.toml` まで設定したもの）
+- `cos` が起動できるエージェントの CLI を 1 つ以上：Claude Code・Codex・Pi・Antigravity
+- Node.js と Git
+
+## 導入
+
+Herdr App を開いた状態で、次の 2 つを実行します。
+
+```sh
+cos project new cos-herdr-app --clone https://github.com/k1kk1/cos-herdr-app.git --memory
+~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos setup
+```
+
+1 つ目が clone と COS への登録、2 つ目が残りの準備です。`setup` は足りないものだけを作り、残ったことを `→` の手順で示します。そろったら `herdr-cos project open <slug>` でプロジェクトを開けます。`setup` が確かめるものと変えないものは[セットアップの詳細](#セットアップの詳細)にあります。
+
+## 文書
+
+- [docs/guide.html](docs/guide.html)：依頼ごとの動きの図解（clone してブラウザで開く）
+- [docs/operation.md](docs/operation.md)：画面との対応・命名・状態の分担・ルールの置き場所
+- [docs/cos-json-contract.md](docs/cos-json-contract.md)：`cos` との JSON 契約
+
+プロジェクト・タスク・ロック・記録は `cos` が持ち、このリポジトリはスペースとタブを探すか作って、その中で `cos` を起動します。
 
 ## 使い方
 
@@ -140,16 +170,9 @@ Mod の見張り（`herdr-cos setup` がレイアウトに置く）は、タス�
 
 `config check` は、エージェントを `cos` が起動できるかを `cos start --global --agent <a> --print --json` でコアに 1 つずつ問い合わせます。コアに聞けないとき（`cos` がない・`config.toml` がないなど）は `claude`・`codex`・`pi`・`antigravity` の固定の一覧で判断し、結果の `agents[].checked_by` に `fixed_list` と出します。
 
-## セットアップ
+## セットアップの詳細
 
-先に chief-of-staff の `cos`（`~/.cos/config.toml`・`~/.cos/memory.toml` を含む）、Herdr App、Node を入れ、Herdr App を開いておきます。そのあとは、どの Mac でも次の 2 つです。
-
-```sh
-cos project new cos-herdr-app --clone git@github.com:k1kk1/cos-herdr-app.git --memory
-~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos setup
-```
-
-1 つ目が clone と COS への登録、2 つ目が残りの準備です。`setup` は足りないものだけを作り、最後に残ったことを `→` の手順で示します。何度実行しても構いません。更新（`git pull`）のあとにも実行すると、ルールの節が最新になります。
+`herdr-cos setup` は何度実行しても構いません。更新（`git pull`）のあとにも実行すると、ルールの節が最新になります。
 
 | 確かめること | 足りないとき | 変えないもの |
 | --- | --- | --- |
@@ -179,3 +202,7 @@ herdr-app check .
 ```
 
 テストはコアと Herdr App を置き換えて確かめます。`tests/fakes.mjs` が関数として、`tests/stubs/cos`・`tests/stubs/herdr-app` が実行ファイルとして代わりを務めます。
+
+## ライセンス
+
+[MIT](LICENSE)
