@@ -11,7 +11,7 @@ describe("mod dialog", () => {
   it("lists the operations and one palette entry that opens the dialog", () => {
     assert.deepEqual(
       OPERATIONS.map((o) => `${o.group} ${o.verb}`),
-      ["project open", "project new", "task open", "task new", "task resume", "task clean"],
+      ["project open", "project new", "project resume", "task open", "task new", "task resume", "task clean"],
     );
     const mod = JSON.parse(readFileSync(join(here, "..", "mod.json"), "utf8"));
     assert.deepEqual(mod.palette.map((p) => [p.command, p.args]), [["mod.open", { name: MOD_NAME }]]);
@@ -29,6 +29,11 @@ describe("mod dialog", () => {
     assert.deepEqual(buildCliArgs("task-open", { name: "t-1", project: "cos", title: "ignored" }).args, [
       "task", "open", "t-1", "--project", "cos", "--json",
     ]);
+    assert.deepEqual(buildCliArgs("project-resume", { name: "cos" }).args, ["project", "resume", "cos", "--json"]);
+    assert.deepEqual(buildCliArgs("task-resume", { name: "t-1", project: "cos", fresh: true }).args, [
+      "task", "resume", "t-1", "--project", "cos", "--new", "--json",
+    ]);
+    assert.equal(buildCliArgs("project-open", { name: "cos", fresh: true }).args.includes("--new"), false);
     assert.equal(buildCliArgs("project-new", { name: "" }).ok, false);
     assert.equal(buildCliArgs("task-open", { name: "t", project: "" }).ok, false);
     assert.equal(buildCliArgs("task-new", { project: "cos" }).ok, false);

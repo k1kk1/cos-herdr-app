@@ -2,7 +2,7 @@
   "place": "none",
   "title": "COS",
   "focusable": true,
-  "overlay": { "kind": "dialog", "width": 440, "height": 520 },
+  "overlay": { "kind": "dialog", "width": 440, "height": 590 },
   "palette": [
     {
       "title": "COS: プロジェクト・タスクを開く／作る／再開する／片付ける…",

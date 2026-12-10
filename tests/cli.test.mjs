@@ -106,7 +106,7 @@ describe("bin/herdr-cos with stubbed core and window", () => {
     setup({ "project show": projectReply("demo") });
     const res = await run(["project", "open", "demo"]);
     assert.equal(res.code, 0);
-    assert.match(res.stdout, /^demo: スペース demo（新規） \/ タブ orchestrator（新規） — オーケストレーターを起動しました\n$/);
+    assert.match(res.stdout, /^demo: スペース demo（新規） \/ タブ orchestrator（新規） — オーケストレーターを新しい会話で起動しました\n$/);
   });
 });
 

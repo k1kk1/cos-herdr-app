@@ -7,14 +7,13 @@ import {
   leadRunning,
   planProjectOpen,
   planTaskOpen,
-  projectNew,
-  projectOpen,
   readCoreReply,
   taskNew,
   taskOpen,
   uniqueName,
   locateTabByPid,
 } from "../lib/herdr-cos.js";
+import { projectNew, projectOpen } from "../lib/project.js";
 import { WS, errorReply, makeFakes, projectReply, taskReply } from "./fakes.mjs";
 
 const reply = (obj, code = 0) => ({ code, stdout: JSON.stringify(obj), stderr: "" });
@@ -79,9 +78,10 @@ describe("naming (6.2 / 6.3)", () => {
 
 describe("planProjectOpen", () => {
   const project = projectReply("cos").project;
+  const argv = ["cos", "start", "--project", "cos"];
 
   it("makes the space with an orchestrator tab when none has the folder", () => {
-    const plan = planProjectOpen({ project, spaces: [], cosBin: "cos" });
+    const plan = planProjectOpen({ project, spaces: [], argv });
     assert.deepEqual(plan.steps, [
       {
         command: "space.new",
@@ -93,7 +93,7 @@ describe("planProjectOpen", () => {
 
   it("numbers the space when the slug names a space with another folder", () => {
     const spaces = [{ id: "sp1", name: "cos", folder: "/elsewhere", tabs: [] }];
-    const plan = planProjectOpen({ project, spaces, cosBin: "cos" });
+    const plan = planProjectOpen({ project, spaces, argv });
     assert.equal(plan.steps[0].command, "space.new");
     assert.equal(plan.steps[0].args.name, "cos-2");
   });
@@ -103,7 +103,7 @@ describe("planProjectOpen", () => {
       { id: "sp1", name: "my cos", folder: `${WS}/cos/`, machine: null, tabs: [{ id: "tb1", name: "orchestrator" }] },
     ];
     const running = { ...project, orchestrator: { running: true } };
-    const plan = planProjectOpen({ project: running, spaces, cosBin: "cos", runningTabId: "tb1" });
+    const plan = planProjectOpen({ project: running, spaces, argv, runningTabId: "tb1" });
     assert.deepEqual(plan.steps, [
       { command: "space.select", args: { id: "sp1" } },
       { command: "tab.select", args: { id: "tb1" } },
@@ -114,23 +114,14 @@ describe("planProjectOpen", () => {
 
   it("ignores a remote space with the same folder", () => {
     const spaces = [{ id: "sp1", name: "cos", folder: `${WS}/cos`, machine: "vps", tabs: [] }];
-    const plan = planProjectOpen({ project, spaces, cosBin: "cos" });
+    const plan = planProjectOpen({ project, spaces, argv });
     assert.equal(plan.steps[0].command, "space.new");
     assert.equal(plan.steps[0].args.name, "cos-2");
   });
 
-  it("opens orchestrator-2 beside a stopped orchestrator tab", () => {
-    const spaces = [{ id: "sp1", name: "cos", folder: `${WS}/cos`, tabs: [{ id: "tb1", name: "orchestrator" }] }];
-    const plan = planProjectOpen({ project, spaces, cosBin: "cos" });
-    assert.deepEqual(plan.steps[1], {
-      command: "tab.new",
-      args: { space: "sp1", name: "orchestrator-2", folder: `${WS}/cos`, argv: ["cos", "start", "--project", "cos"] },
-    });
-  });
-
   it("does not start a second orchestrator when one runs elsewhere", () => {
     const running = { ...project, orchestrator: { running: true } };
-    const plan = planProjectOpen({ project: running, spaces: [], cosBin: "cos" });
+    const plan = planProjectOpen({ project: running, spaces: [], argv });
     assert.deepEqual(plan.steps, [{ command: "space.new", args: { name: "cos", folder: `${WS}/cos` } }]);
     assert.equal(plan.orchestrator, "running_elsewhere");
   });
@@ -350,28 +341,6 @@ describe("running orchestrator beside a stopped orchestrator tab (review fix)", 
     assert.equal(out.tab, null);
     assert.deepEqual(out.steps.map((s) => s.command), ["space.select"]);
     assert.equal(f.creating().length, 0);
-  });
-
-  it("reproduces the review steps: stopped orchestrator, open starts orchestrator-2, reopen selects it", async () => {
-    const f = makeFakes({
-      spaces: [{ id: "sp1", name: "cos", folder: `${WS}/cos`, machine: null, tabs: [{ id: "tb1", name: "orchestrator", terminals: [{ terminal: "t1" }] }] }],
-      pids: { t1: 100 },
-      core: { "project show": projectReply("cos") },
-    });
-    const first = await projectOpen(f.deps, "cos");
-    assert.equal(first.tab.name, "orchestrator-2");
-    const tab2 = f.state.spaces[0].tabs.find((t) => t.name === "orchestrator-2");
-    f.state.pids[tab2.terminals[0].terminal] = 200;
-    f.deps.processAncestors = async (pid) => (pid === 201 ? [200, 1] : []);
-    f.deps.runCos = async () => ({
-      code: 0,
-      stdout: JSON.stringify(projectReply("cos", { orchestrator: { running: true, pid: 201 } })),
-      stderr: "",
-    });
-    const second = await projectOpen(f.deps, "cos");
-    assert.equal(second.orchestrator, "running");
-    assert.equal(second.tab.id, tab2.id);
-    assert.equal(f.creating().length, 1);
   });
 });
 

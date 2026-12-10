@@ -8,10 +8,11 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 | --- | --- | --- |
 | `setup` | `cos project list --json` → `cos start`・`task start`・`task resume`・`task done`・`task clean` の `--help`（使う引数があるか） → `cos start --global --print --json` → `cos hook status <agent>`（`installed=yes`・`mcp=yes`） 未登録・`--memory`・`AGENTS.md` がないときだけ `cos project new <slug> [--root] [--memory] --json` | `cos.project-list/1`・`cos.launch-plan/1`・`cos.project/1` |
 | `project new <slug>` | `cos project new <slug> [--name] [--root \| --clone] [--memory] --json` | `cos.project/1` |
-| `project open <slug>` | `cos project show <slug> --json` | `cos.project/1` |
+| `project open <slug>` | `cos project show <slug> --json`（止まったタブで起動したときは 稼働するまで繰り返す） | `cos.project/1` |
+| `project resume <slug> [--new]` | `cos project show <slug> --json` → 停止中だけ `cos start --project <slug> [--resume] --prompt-file… --print --json` → 起動後に `cos project show` を稼働するまで | `cos.project/1` → `cos.launch-plan/1` → `cos.project/1` |
 | `task new [<task>]` | `cos task new <task> [--project] [--title] [--repo]… [--base] [--branch] [--no-worktree] [--brief] --json` → `cos project show <slug> --json` | `cos.task/1` → `cos.project/1` |
 | `task open <task>` | `cos task show <task> [--project] --json` → `cos project show <slug> --json` | `cos.task/1` → `cos.project/1` |
-| `task resume <task>` | `cos task show <task> [--project] --json` → `cos project show <slug> --json` → リード停止中だけ `cos task resume <task> --project --role lead --guide-file… --print --json` | `cos.task/1` → `cos.project/1` → `cos.launch-plan/1` |
+| `task resume <task> [--new]` | `cos task show <task> [--project] --json` → `cos project show <slug> --json` → リード停止中だけ `cos task resume <task> --project --role lead [--new] --guide-file… --print --json` | `cos.task/1` → `cos.project/1` → `cos.launch-plan/1` |
 | `task retry <task>` | `cos task show` → `cos project show` → `cos task resume <task> --project --role lead --agent [--model] [--effort] --retry-of --guide-file… --print --json` → （前のリードのペインを閉じる） → `cos task show` を止まるまで → `task resume` と同じ呼び出しに `--agent`・`--retry-of` を足す | `cos.task/1`・`cos.project/1`・`cos.launch-plan/1` |
 | `task wait [<task>...]` | `<task>` がなければ `cos task list [--project] --json` → 各タスクの `cos task show <task> [--project] --json` を繰り返す | `cos.task-list/1` → `cos.task/1` |
 | `task send-back <task>` | `cos task show` → リード稼働中：`cos task update <task> --project [--status active] --note --json`（送れなければ `--status waiting` に戻す） 停止中：`task resume` と同じ呼び出しに `--prompt-file` を足し そのあと `cos task update --note` | `cos.task/1`・`cos.project/1`・`cos.launch-plan/1` |
@@ -25,7 +26,7 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 | `status` | `cos task list [--project] --json` → active・waiting の各タスクの `cos task show <task> --project --json` | `cos.task-list/1` → `cos.task/1` |
 | `config check` | エージェントごとに `cos start --global --agent <a> --print --json` | `cos.launch-plan/1`（起動できる）か `cos.error/1` の `unsupported_agent`（起動できない） |
 
-タブの中で起動するのは `cos start --project <slug>`（オーケストレーター）と `cos task start <task> --project <slug> --role lead [--agent <a>] [--model] [--effort]`（リード `routing.toml` の `[roles.lead]` があれば先頭の候補を付ける）、再開では `cos task resume <task> --project <slug> --role lead` です。ワーカーは呼び出し元のペインを分割した中で `cos task start <task> --project <slug> --role <役割> --agent <a> [--parent <COS_SESSION>]` を起動します。どれにも役割の手順（と、あれば `delegation.md`）のパスを付けます。`cos start` には `--prompt-file`、`cos task start|resume` には `--guide-file` です。
+タブの中で起動するのは `cos start --project <slug> [--resume]`（オーケストレーター）と `cos task start <task> --project <slug> --role lead [--agent <a>] [--model] [--effort]`（リード `routing.toml` の `[roles.lead]` があれば先頭の候補を付ける）、再開では `cos task resume <task> --project <slug> --role lead` です。ワーカーは呼び出し元のペインを分割した中で `cos task start <task> --project <slug> --role <役割> --agent <a> [--parent <COS_SESSION>]` を起動します。どれにも役割の手順（と、あれば `delegation.md`）のパスを付けます。`cos start` には `--prompt-file`、`cos task start|resume` には `--guide-file` です。
 
 ## 読み方
 
@@ -37,6 +38,8 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 - ワーカーの候補選び（`worker start --role`）はタスクの `sessions[]` から `id`・`role`・`agent`・`model`・`retry_of`・`report` を読みます（`task retry` も同じ）。`differ_from` は同じ役割（`impl-2` のような番号付きを含む）のセッションの `agent`（別のセッションの `retry_of` に出ていて `report` がないものは除く）、`--retry-of` は `retry_of` をたどった連鎖の長さと使ったエージェントに使います。`retry_of` はコアが `cos task start --retry-of` の値をセッションに記録する項目で、ないときは連鎖を 1 とみなします。
 - `worker start` と `status` はタスクの `sessions[]` から `id`・`role`・`agent`・`model`・`parent`・`running`（`show` のときだけコアが計算する）・`ended_at`・`host_env.HERDR_PANE_ID`・`host_env.HC_TERMINAL_ID` を読みます（Herdr App のペインには `HC_TERMINAL_ID` だけが入るので、実際の突き合わせはほぼ `HC_TERMINAL_ID` で行う）。同じ役割で `running: true` のセッションがあれば新しく起動しません。ペインとの突き合わせは `host_env` だけで行います。
 - `worker start` は `cos.launch-plan/1` の中身を読みません。成功なら起動してよいとし、失敗ならペインを作りません。`--new` の番号付きの役割は `sessions[].role` で使われていない番号から決めます。呼び出し元のペインがタスクのタブにあるかは、タブ名がタスク ID か、そのタブにタスクのセッションの `host_env` のペインがあるかで判断します。
+- `project resume` は `cos.launch-plan/1` の `resume.conversation`・`record.agent` と、`warnings[]` の `conversation_missing` の `hint` を読みます。失敗ならタブもペインも作りません。`--new` は `--resume` を付けずに起動します。
+- 止まったオーケストレーターのペインかどうかは、端末の起動時の argv（`start --project <slug>`）と `ps` で判断し、コアには聞きません。
 - `task resume` は `cos.launch-plan/1` の `resume.from`・`resume.conversation`・`resume.status`・`resume.worktrees[].path`・`record.agent` だけを結果の `resume` に写します。失敗ならタブもペインも作りません。ルールの除外（`rules`）と会話の再開はコアが起動の中で行い、連携層は argv に足しません。
 - `status` は `cos.task-list/1` の `tasks[]` から `id`・`project`・`title`・`status`・`progress{done,total,note}`・`lead_running`・`lead_interrupted`・`closed_by`・`legacy` を読みます。`task resumable` は `updated_at` も読み、並べ替えに使います。
 - `task wait` は `cos.task/1` の `closed_by` と、タスクの `status`・`progress.note`・`report`、いちばん新しいリードのセッションの `running`・`interrupted`・`host_env` を読みます。
@@ -55,8 +58,8 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 
 | schema | 中身 |
 | --- | --- |
-| `herdr-cos.project/1` | `action` `project{slug,workspace}` `core{schema,created}` `space{id,name,folder,created}` `tab{id,name,created}` `orchestrator`（`started`・`running`・`running_elsewhere`・`running_unlocated`） `steps[]`（実行した `herdr-app do`） |
-| `herdr-cos.task/1` | `action`（`task new`・`task open`・`task resume`・`task retry`） `task{id,project,status,title}` `project` `core` `space` `tab` `lead`（`started`・`resumed`・`replaced`・`running`・`stopped`・`running_elsewhere`・`running_unlocated`） `task retry` のときだけ `retry{from,from_agent,agent,model,effort,skipped}` `task resume`・`task retry` のときだけ `resume{from,conversation,status,worktrees[],agent}`（リード稼働中で起動しなかったときは `null`）と `session` `steps[]` |
+| `herdr-cos.project/1` | `action` `project{slug,workspace}` `core{schema,created}` `space{id,name,folder,created}` `tab{id,name,created}` `orchestrator`（`started`・`resumed`・`running`・`running_elsewhere`・`running_unlocated`） `project resume` のときだけ `resume{conversation,agent}`（起動しなかったときは `null`）と `hint`（新しい会話になった理由・稼働中の `--new` の案内 なければ `null`） `steps[]`（実行した `herdr-app do`） |
+| `herdr-cos.task/1` | `action`（`task new`・`task open`・`task resume`・`task retry`） `task{id,project,status,title}` `project` `core` `space` `tab` `lead`（`started`・`resumed`・`replaced`・`running`・`stopped`・`running_elsewhere`・`running_unlocated`） `task retry` のときだけ `retry{from,from_agent,agent,model,effort,skipped}` `task resume`・`task retry` のときだけ `resume{from,conversation,status,worktrees[],agent}`（リード稼働中で起動しなかったときは `null`）と `session`・`hint`（稼働中の `--new` の案内） `steps[]` |
 | `herdr-cos.worker/1` | `action` `task{id,project}` `role` `worker`（`started`・`running`） `choice{agent,model,effort,source,candidates,skipped}`（`source`：`flag`・`routing`・`retry`・`running`） `placement{method,tab,pane,terminal,name}`（`method`：`pane.split`・`existing` 稼働中のペインが見つからなければ `null`） `session` `steps[]` |
 | `herdr-cos.status/1` | `project` `tasks[{id,project,title,status,progress,lead_running,lead_interrupted,closed_by,tab{id,name},sessions[{id,role,agent,parent,running,interrupted,ended_at,live{terminal,pane,name,state}}]}]` `host`（`herdr-app`・読めなければ `null`） |
 | `herdr-cos.task-done/1` | `task{id,project,status}` `tab{id,name,space}` `close{closed:false,ask,step{command:"tab.close",args}}`（タブが見つからなければ `tab`・`close` は `null`） `--close` のときは `close{closed}`・`steps[]` |

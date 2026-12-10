@@ -10,17 +10,26 @@ export const MOD_NAME = "herdr-cos";
 export const OPERATIONS = [
   { key: "1", id: "project-open", label: "プロジェクトを開く", group: "project", verb: "open" },
   { key: "2", id: "project-new", label: "プロジェクトを作る", group: "project", verb: "new" },
-  { key: "3", id: "task-open", label: "タスクを開く", group: "task", verb: "open" },
-  { key: "4", id: "task-new", label: "タスクを作る", group: "task", verb: "new" },
-  { key: "5", id: "task-resume", label: "タスクを再開する", group: "task", verb: "resume" },
-  { key: "6", id: "task-clean", label: "タスクを片付ける", group: "task", verb: "clean" },
+  { key: "3", id: "project-resume", label: "オーケストレーターを再開する", group: "project", verb: "resume" },
+  { key: "4", id: "task-open", label: "タスクを開く", group: "task", verb: "open" },
+  { key: "5", id: "task-new", label: "タスクを作る", group: "task", verb: "new" },
+  { key: "6", id: "task-resume", label: "タスクを再開する", group: "task", verb: "resume" },
+  { key: "7", id: "task-clean", label: "タスクを片付ける", group: "task", verb: "clean" },
 ];
+
+/** The two ways to resume, for the operations that have them; `fresh` adds `--new`. */
+export const RESUME_MODES = [
+  { fresh: false, label: "続きから" },
+  { fresh: true, label: "新しい会話で" },
+];
+export const hasResumeMode = (opId) => OPERATIONS.find((o) => o.id === opId)?.verb === "resume";
 
 /** Field labels per operation; `name` is the slug or the task ID. */
 export function fieldsFor(opId) {
   switch (opId) {
     case "project-open":
     case "project-new":
+    case "project-resume":
       return { name: "プロジェクト（slug）", project: null, title: null };
     case "task-open":
     case "task-resume":
@@ -38,7 +47,7 @@ const trim = (v) => (typeof v === "string" ? v.trim() : "");
 /**
  * Builds the CLI arguments from the dialog fields.
  * @param {string} opId
- * @param {{ name?: string, project?: string, title?: string }} fields
+ * @param {{ name?: string, project?: string, title?: string, fresh?: boolean }} fields
  * @returns {{ ok: true, args: string[] } | { ok: false, error: string }}
  */
 export function buildCliArgs(opId, fields) {
@@ -64,6 +73,7 @@ export function buildCliArgs(opId, fields) {
     args.push("--project", project);
     if (op.verb === "new" && title) args.push("--title", title);
   }
+  if (fields?.fresh && hasResumeMode(opId)) args.push("--new");
   args.push("--json");
   return { ok: true, args };
 }
@@ -182,7 +192,8 @@ const LEAD = {
   running_unlocated: "リードは稼働中です（タブは特定できませんでした）",
 };
 const ORCH = {
-  started: "オーケストレーターを起動しました",
+  started: "オーケストレーターを新しい会話で起動しました",
+  resumed: "オーケストレーターを前の会話の続きから起動しました",
   running: "オーケストレーターは稼働中です",
   running_elsewhere: "オーケストレーターは別の場所で稼働中です",
   running_unlocated: "オーケストレーターは稼働中です（タブは特定できませんでした）",
@@ -203,10 +214,10 @@ export function successNotice(result) {
     .filter(Boolean)
     .join(" / ");
   if (result.schema === "herdr-cos.task/1") {
-    return { title: `タスク ${result.task.id}`, body: [where, LEAD[result.lead] ?? result.lead].filter(Boolean).join("\n") };
+    return { title: `タスク ${result.task.id}`, body: [where, LEAD[result.lead] ?? result.lead, result.hint].filter(Boolean).join("\n") };
   }
   return {
     title: `プロジェクト ${result.project.slug}`,
-    body: [where, ORCH[result.orchestrator] ?? result.orchestrator].filter(Boolean).join("\n"),
+    body: [where, ORCH[result.orchestrator] ?? result.orchestrator, result.hint].filter(Boolean).join("\n"),
   };
 }
