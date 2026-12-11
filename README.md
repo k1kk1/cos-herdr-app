@@ -100,7 +100,7 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 
 ## 最初の指示に入れる手順
 
-`herdr-cos` が起動するリード（再開を含む）には、役割の手順 [skill/lead.md](skill/lead.md) の本文を最初の指示に入れます。利用者の `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md` があれば、そのあとに続けます。ワーカー（`worker start`、`--retry-of` を含む）の最初の指示はコアが作る担当の依頼中心の短いもので、`herdr-cos` は何も足しません（`--guide-file` を付けません）。手順 [skill/worker.md](skill/worker.md) は `herdr-cos --skill`（ワーカーの端末では `COS_ROLE` から役割が決まる）で読めます。渡すのは `cos task start|resume --guide-file` で、`herdr-cos` を通さない起動（Orca・素の端末）には入りません。
+`herdr-cos` が新しく起動するリード（`task new`・`task open`）には、役割の手順 [skill/lead.md](skill/lead.md) の本文を最初の指示に入れます。リードの再開（`task resume`・止まったリードへの `task send-back`・`task retry`）には手順を足さず、コアの短い再開の指示と、明示した `--prompt-file`（差し戻しの本文など）だけを渡します。利用者の `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md` があれば、そのあとに続けます。ワーカー（`worker start`、`--retry-of` を含む）の最初の指示はコアが作る担当の依頼中心の短いもので、`herdr-cos` は何も足しません（`--guide-file` を付けません）。手順 [skill/worker.md](skill/worker.md) は `herdr-cos --skill`（ワーカーの端末では `COS_ROLE` から役割が決まる）で読めます。渡すのは `cos task start|resume --guide-file` で、`herdr-cos` を通さない起動（Orca・素の端末）には入りません。
 
 オーケストレーター（`cos start --project <slug>`）の新規起動・再開には手順を入れません。最初の指示はコアが作る役割・担当範囲・今回の状態だけで、[skill/orchestrator.md](skill/orchestrator.md) は `~/COS/AGENTS.md` の「Herdr App での委任」の節（`setup` が置く）に従って、必要なときに `herdr-cos --skill --role orchestrator` で読みます。`herdr-cos --skill --role <役割>` はどの役割の手順も `delegation.md` 付きで表示します（`--role` を省くと `COS_ROLE`、なければオーケストレーター）。
 

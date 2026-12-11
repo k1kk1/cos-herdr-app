@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { errorResult, humanSummary } from "../lib/herdr-cos.js";
 import { taskRetry } from "../lib/retry.js";
-import { guidePath } from "../lib/routing.js";
 import { makeFakes, projectReply, taskReply } from "./fakes.mjs";
 
 const ROUTING = readFileSync(new URL("../config.example/routing.toml", import.meta.url), "utf8");
@@ -54,8 +53,8 @@ describe("task retry", () => {
     assert.equal(rest.length, 0);
     assert.deepEqual(only.argv, [
       "/bin/zsh", "-lic", '"$@"; exec "$0" -li', "/bin/zsh",
-      "cos", "task", "resume", "t1", "--project", "demo", "--role", "lead", "--agent", "codex", "--retry-of", "s1", "--guide-file", guidePath("lead"),
-    ]);
+      "cos", "task", "resume", "t1", "--project", "demo", "--role", "lead", "--agent", "codex", "--retry-of", "s1",
+    ]); // no --guide-file: a retried lead gets no procedure
     assert.equal(f.state.paneNames[only.pane], "lead:codex");
     assert.match(humanSummary(out), /s1:claude → s2:codex/);
   });

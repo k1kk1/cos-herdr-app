@@ -384,6 +384,7 @@ describe("task send-back", () => {
     assert.deepEqual([out.delivered, out.session, f.sent, f.task.note], ["resumed", "s3", [], "差し戻し: 境界値"]);
     const { argv } = JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]);
     assert.equal(argv[argv.indexOf("--prompt-file") + 1], "/work/back.md");
+    assert.ok(!argv.includes("--guide-file"), "a resumed lead gets the message only");
   });
 
   it("puts the task back to waiting when the message cannot be sent", async () => {

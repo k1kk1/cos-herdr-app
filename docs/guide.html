@@ -311,7 +311,7 @@ cos project new cos-herdr-app --clone https://github.com/k1kk1/cos-herdr-app.git
       <h3>ルール</h3>
       <div class="ve-table-region" tabindex="0" role="region" aria-label="タスクを作る のルール"><table class="rules"><thead><tr><th scope="col">ルール</th><th scope="col">定義元</th></tr></thead><tbody>
         <tr><td>委任の前に Goal・Context・Constraints・Done when を整理（オーケストレーターが読む）</td><td><code>~/COS/AGENTS.md</code></td></tr>
-        <tr><td>リードの手順（起動時に最初の指示へ入る）</td><td><code>skill/lead.md</code></td></tr>
+        <tr><td>リードの手順（新しく起動したときだけ最初の指示へ入る 再開では <code>herdr-cos --skill</code>）</td><td><code>skill/lead.md</code></td></tr>
         <tr><td>リードのエージェント：<code>[roles.lead]</code> の先頭の候補（なければ <code>~/.cos/config.toml</code> の既定）</td><td><code>routing.toml</code></td></tr>
         <tr><td>リードに読ませないもの：作業フォルダより上の <code>AGENTS.md</code>・<code>CLAUDE.md</code> など</td><td><code>cos task start</code>（コア）</td></tr>
         <tr><td>タスクのセッションの決まり（任意）</td><td><code>~/COS/AGENTS.task.md</code>・<code>~/COS/projects/&lt;slug&gt;/AGENTS.task.md</code></td></tr>
