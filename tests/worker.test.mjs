@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { errorResult, taskResume } from "../lib/herdr-cos.js";
 import { parseCli } from "../lib/cli.js";
-import { guidePath } from "../lib/routing.js";
+import { guidePath, skillText } from "../lib/routing.js";
 import { status, statusSummary } from "../lib/status.js";
 import { taskDone, workerStart, workerSummary } from "../lib/worker.js";
 import { errorReply, makeFakes, projectReply, taskReply } from "./fakes.mjs";
@@ -66,16 +66,26 @@ describe("worker start", () => {
     assert.equal(out.session, "s2");
 
     const check = calls.cos.find((c) => c[1] === "start");
-    assert.deepEqual(check, ["task", "start", "t1", "--project", "demo", "--role", "impl", "--agent", "codex", "--parent", "s1", "--guide-file", guidePath("worker"), "--print", "--json"]);
+    assert.deepEqual(check, ["task", "start", "t1", "--project", "demo", "--role", "impl", "--agent", "codex", "--parent", "s1", "--print", "--json"]);
     const split = calls.herdr.find((c) => c[1] === "pane.split");
     const args = JSON.parse(split[2]);
     assert.equal(args.pane, "pL");
     assert.deepEqual(args.argv.slice(0, 2), ["/bin/zsh", "-lic"]);
-    assert.deepEqual(args.argv.slice(4), ["cos", "task", "start", "t1", "--project", "demo", "--role", "impl", "--agent", "codex", "--parent", "s1", "--guide-file", guidePath("worker")]);
+    assert.deepEqual(args.argv.slice(4), ["cos", "task", "start", "t1", "--project", "demo", "--role", "impl", "--agent", "codex", "--parent", "s1"]);
     const made = state.spaces[0].tabs[0].terminals.at(-1);
     assert.equal(state.paneNames[made.pane], "impl:codex");
     assert.equal(state.labels[made.terminal]["cos.pane"], "impl:codex");
     assert.match(workerSummary(out), /impl:codex を起動しました/);
+  });
+
+  it("adds no procedure, pointer or delegation.md to the worker's first prompt; --skill still shows them", async () => {
+    const { deps, calls } = setup();
+    deps.readFile = async (p) =>
+      p.endsWith("routing.toml") ? ROUTING : p.endsWith("delegation.md") ? "# 自分の決まり\n" : p.includes("/skill/") ? "guide\n" : null;
+    await workerStart(deps, { role: "impl" });
+    const check = calls.cos.find((c) => c[1] === "start");
+    assert.ok(!check.includes("--guide-file"), check.join(" "));
+    assert.equal(await skillText(deps, "impl"), "guide\n\n# 自分の決まり\n");
   });
 
   it("selects the running worker of the same role instead of opening another pane", async () => {
@@ -128,9 +138,10 @@ describe("worker start options", () => {
     assert.equal(out.choice.agent, "claude");
     assert.equal(out.choice.source, "retry");
     const check = f.calls.cos.find((c) => c[1] === "start");
-    assert.deepEqual(check.slice(-8), ["--retry-of", "s2", "--prompt-file", "/work/next.md", "--guide-file", guidePath("worker"), "--print", "--json"]);
+    assert.deepEqual(check.slice(-6), ["--retry-of", "s2", "--prompt-file", "/work/next.md", "--print", "--json"]);
     const split = JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]);
-    assert.deepEqual(split.argv.slice(-6), ["--retry-of", "s2", "--prompt-file", "/work/next.md", "--guide-file", guidePath("worker")]);
+    assert.deepEqual(split.argv.slice(-4), ["--retry-of", "s2", "--prompt-file", "/work/next.md"]);
+    assert.ok(!check.includes("--guide-file") && !split.argv.includes("--guide-file"));
   });
 
   it("refuses to split a pane outside the task's tab (the orchestrator's) and opens nothing", async () => {

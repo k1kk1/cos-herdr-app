@@ -26,7 +26,7 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 | `status` | `cos task list [--project] --json` → active・waiting の各タスクの `cos task show <task> --project --json` | `cos.task-list/1` → `cos.task/1` |
 | `config check` | エージェントごとに `cos start --global --agent <a> --print --json` | `cos.launch-plan/1`（起動できる）か `cos.error/1` の `unsupported_agent`（起動できない） |
 
-タブの中で起動するのは `cos start --project <slug> [--resume]`（オーケストレーター）と `cos task start <task> --project <slug> --role lead [--agent <a>] [--model] [--effort]`（リード `routing.toml` の `[roles.lead]` があれば先頭の候補を付ける）、再開では `cos task resume <task> --project <slug> --role lead` です。ワーカーは呼び出し元のペインを分割した中で `cos task start <task> --project <slug> --role <役割> --agent <a> [--parent <COS_SESSION>]` を起動します。リードとワーカーには役割の手順（と、あれば `delegation.md`）のパスを `cos task start|resume` の `--guide-file` で付けます。オーケストレーターの `cos start` には手順を付けません（`~/COS/AGENTS.md` の委任の節から `herdr-cos --skill --role orchestrator` で読む）。
+タブの中で起動するのは `cos start --project <slug> [--resume]`（オーケストレーター）と `cos task start <task> --project <slug> --role lead [--agent <a>] [--model] [--effort]`（リード `routing.toml` の `[roles.lead]` があれば先頭の候補を付ける）、再開では `cos task resume <task> --project <slug> --role lead` です。ワーカーは呼び出し元のペインを分割した中で `cos task start <task> --project <slug> --role <役割> --agent <a> [--parent <COS_SESSION>]` を起動します。リードには役割の手順（と、あれば `delegation.md`）のパスを `cos task start|resume` の `--guide-file` で付けます。ワーカーの `cos task start` には `--guide-file` を付けません（最初の指示は担当の依頼だけ 手順は `herdr-cos --skill` で読める）。オーケストレーターの `cos start` には手順を付けません（`~/COS/AGENTS.md` の委任の節から `herdr-cos --skill --role orchestrator` で読む）。
 
 ## 読み方
 

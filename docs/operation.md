@@ -95,7 +95,7 @@
 - コアが失敗したら連携層は何も開かない
 - 連携層はコアの判断（ロック・競合・削除可否）を上書きしない
 - 閉じるのはタスクのタブと 稼働中と記録されたセッションのペインだけ オーケストレーターのタブ・ほかのタスクのタブ・手で開いたタブには触れない
-- 起動するリード・ワーカーの最初の指示に役割の手順（`skill/`）と `delegation.md` を入れる オーケストレーターには入れず `~/COS/AGENTS.md` の委任の節から `herdr-cos --skill --role orchestrator` で読ませる
+- 起動するリードの最初の指示に役割の手順（`skill/`）と `delegation.md` を入れる ワーカーには何も足さない（`--guide-file` なし 担当の依頼だけ 手順は `herdr-cos --skill` で読める） オーケストレーターには入れず `~/COS/AGENTS.md` の委任の節から `herdr-cos --skill --role orchestrator` で読ませる
 - Mod はコマンドパレットに操作を並べ 中では `herdr-cos` を呼ぶ
 - オーケストレーターとリードも同じ `herdr-cos` を端末から呼ぶ（Herdr App の外では使えない）
 
@@ -114,7 +114,7 @@
 
 | ファイル | 書く人 | 読む人 |
 | --- | --- | --- |
-| `brief.md` | オーケストレーター（`task new --brief`） 1 回だけ | リード（本文が最初の指示に入る） ワーカーには背景としてパスだけ |
+| `brief.md` | オーケストレーター（`task new --brief`） 1 回だけ | リード（本文が最初の指示に入る） ワーカーには入れない（担当の依頼だけを渡す） |
 | `briefs/<セッション>-<役割>.md` | リードが渡した `--prompt-file` をコアが控える | ワーカー（本文が最初の指示に入る） |
 | `reports/<セッション>-<役割>-<回数>.md` | 書くたびに新しい番号で そのセッション自身 | リードの報告はオーケストレーター ワーカーの報告はリード |
 
@@ -169,9 +169,9 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 | 置き場所 | 置くもの |
 | --- | --- |
 | `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml` | モデルの呼称（`[models]`）・役割ごとの候補（`[roles]`）・切り替えの上限（`[fallback]`） 利用者が直接編集 |
-| `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md` | 利用者が足す委任の決まり（任意 リード・ワーカーの手順と `herdr-cos --skill` の表示に続けて入る） |
+| `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md` | 利用者が足す委任の決まり（任意 リードの手順と `herdr-cos --skill` の表示に続けて入る） |
 | cos-herdr-app の `config.example/routing.toml` | 原本例 |
-| cos-herdr-app の `skill/orchestrator.md`・`lead.md`・`worker.md` | 役割ごとの手順（`herdr-cos` がリード・ワーカーの起動時に最初の指示へ入れる オーケストレーターは `herdr-cos --skill --role orchestrator` で読む） |
+| cos-herdr-app の `skill/orchestrator.md`・`lead.md`・`worker.md` | 役割ごとの手順（`herdr-cos` がリードの起動時に最初の指示へ入れる ワーカーとオーケストレーターは `herdr-cos --skill` で読む） |
 | `~/COS/AGENTS.md` の「Herdr App での委任」の節 | Herdr App で動くオーケストレーターは `herdr-cos --skill --role orchestrator` に従う旨 `herdr-cos setup` が目印の間だけを書く |
 | 個別ルール `AGENTS.md` | 確認の粒度・依頼の整理の型・安全境界・範囲・返答の書き方 |
 | `~/.cos/config.toml` | 学習・要約の実行役（`[functions.*]`）・ホストなしで起動するときの既定のエージェント（`[default]`・`[projects.<slug>]`・`[agents.<agent>]`） |
