@@ -46,7 +46,7 @@ function setup({ name = "orchestrator", terminals = ["t1", "t2", "t3"], starts =
 const commands = (out) => out.steps.map((s) => s.command);
 const startOf = (out) => {
   const { argv } = out.steps.find((s) => s.args.argv).args;
-  return argv.slice(argv.indexOf("cos")).filter((w) => !w.endsWith(".md") && w !== "--prompt-file");
+  return argv.slice(argv.indexOf("cos"));
 };
 
 describe("project resume", () => {

@@ -59,7 +59,7 @@ describe("bin/herdr-cos with stubbed core and window", () => {
     const window = JSON.parse(readFileSync(join(dir, "window.json"), "utf8"));
     assert.equal(window.spaces.length, 1);
     assert.equal(window.spaces[0].folder, `${WS}/demo`);
-    assert.deepEqual(window.spaces[0].tabs[0].argv, [STUB_COS, "start", "--project", "demo", "--prompt-file", guidePath("orchestrator")]);
+    assert.deepEqual(window.spaces[0].tabs[0].argv, [STUB_COS, "start", "--project", "demo"]);
     assert.equal(window.spaces[0].tabs[0].name, "orchestrator");
 
     // The orchestrator's lock is held by the process in that tab's terminal (hc get gives its pid).

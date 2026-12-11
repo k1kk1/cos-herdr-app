@@ -100,7 +100,9 @@ pid の照合は全端末へ同時に `hc get` を送り、全体で 5 秒を上
 
 ## 最初の指示に入れる手順
 
-`herdr-cos` が起動するオーケストレーター・リード・ワーカー（再開を含む）には、役割の手順 [skill/orchestrator.md](skill/orchestrator.md)・[skill/lead.md](skill/lead.md)・[skill/worker.md](skill/worker.md)（`lead` 以外の役割すべて）の本文を最初の指示に入れます。利用者の `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md` があれば、そのあとに続けます。渡すのは `cos start --prompt-file` と `cos task start|resume --guide-file` で、`herdr-cos` を通さない起動（Orca・素の端末）には入りません。同じ内容は `herdr-cos --skill --role <役割>` で読めます（`--role` を省くと `COS_ROLE`、なければオーケストレーター）。
+`herdr-cos` が起動するリード・ワーカー（再開を含む）には、役割の手順 [skill/lead.md](skill/lead.md)・[skill/worker.md](skill/worker.md)（`lead` 以外の役割すべて）の本文を最初の指示に入れます。利用者の `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md` があれば、そのあとに続けます。渡すのは `cos task start|resume --guide-file` で、`herdr-cos` を通さない起動（Orca・素の端末）には入りません。
+
+オーケストレーター（`cos start --project <slug>`）の新規起動・再開には手順を入れません。最初の指示はコアが作る役割・担当範囲・今回の状態だけで、[skill/orchestrator.md](skill/orchestrator.md) は `~/COS/AGENTS.md` の「Herdr App での委任」の節（`setup` が置く）に従って、必要なときに `herdr-cos --skill --role orchestrator` で読みます。`herdr-cos --skill --role <役割>` はどの役割の手順も `delegation.md` 付きで表示します（`--role` を省くと `COS_ROLE`、なければオーケストレーター）。
 
 手順に書くのは、完了の条件との照合・差し戻し・ワーカーを使うかのような判断だけです。二重起動、作業中は閉じない、未マージのブランチは消さない、タスクのタブ以外を分割しない、といったことはコマンドが守ります。
 
@@ -197,7 +199,7 @@ Mod は node を、PATH、mise・Homebrew・Volta・asdf の決まった場所�
 - `HERDR_APP_HOME`・`COS_WORKSPACE` を設定していれば、その場所を使います。
 - レイアウトを別のものに切り替えて使うときは、切り替えてから `setup` をもう一度実行します。写しのレイアウトには Herdr App の更新が入らないので、元に戻すなら `herdr-app do layout.switch '{"name":"main"}'` を実行します（見張りは止まり、手で閉じたタブは中断になります）。
 
-委任の節を `~/COS/AGENTS.md` に置くのは、全体用とプロジェクト用のどちらのオーケストレーターも `cos start` の最初の指示で読むためです。リードとワーカーには読み込まれません。
+委任の節を `~/COS/AGENTS.md` に置くのは、全体用のオーケストレーターはこれを作業場所の `AGENTS.md` として、プロジェクト用は製品ルール `AGENTS.project.md` が示す共通の個別ルール（`../../AGENTS.md`）として読むためです。`cos start` の最初の指示はこの節を読む指示を含みません。リードとワーカーには読み込まれません。
 
 ## 開発
 

@@ -9,7 +9,7 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 | `setup` | `cos project list --json` → `cos start --global --print --json` → `cos hook status <agent>`（`installed=yes`・`mcp=yes`） 未登録・`--memory`・`AGENTS.md` がないときだけ `cos project new <slug> [--root] [--memory] --json` | `cos.project-list/1`・`cos.launch-plan/1`・`cos.project/1` |
 | `project new <slug>` | `cos project new <slug> [--name] [--root \| --clone] [--memory] --json` | `cos.project/1` |
 | `project open <slug>` | `cos project show <slug> --json`（止まったタブで起動したときは 稼働するまで繰り返す） | `cos.project/1` |
-| `project resume <slug> [--new]` | `cos project show <slug> --json` → 停止中だけ `cos start --project <slug> [--resume] --prompt-file… --print --json` → 起動後に `cos project show` を稼働するまで | `cos.project/1` → `cos.launch-plan/1` → `cos.project/1` |
+| `project resume <slug> [--new]` | `cos project show <slug> --json` → 停止中だけ `cos start --project <slug> [--resume] --print --json` → 起動後に `cos project show` を稼働するまで | `cos.project/1` → `cos.launch-plan/1` → `cos.project/1` |
 | `task new [<task>]` | `cos task new <task> [--project] [--title] [--repo]… [--base] [--branch] [--no-worktree] [--brief] --json` → `cos project show <slug> --json` | `cos.task/1` → `cos.project/1` |
 | `task open <task>` | `cos task show <task> [--project] --json` → `cos project show <slug> --json` | `cos.task/1` → `cos.project/1` |
 | `task resume <task> [--new]` | `cos task show <task> [--project] --json` → `cos project show <slug> --json` → リード停止中だけ `cos task resume <task> --project --role lead [--new] --guide-file… --print --json` | `cos.task/1` → `cos.project/1` → `cos.launch-plan/1` |
@@ -26,7 +26,7 @@ cos-herdr-app の CLI `herdr-cos` は、chief-of-staff の `cos` が `--json` �
 | `status` | `cos task list [--project] --json` → active・waiting の各タスクの `cos task show <task> --project --json` | `cos.task-list/1` → `cos.task/1` |
 | `config check` | エージェントごとに `cos start --global --agent <a> --print --json` | `cos.launch-plan/1`（起動できる）か `cos.error/1` の `unsupported_agent`（起動できない） |
 
-タブの中で起動するのは `cos start --project <slug> [--resume]`（オーケストレーター）と `cos task start <task> --project <slug> --role lead [--agent <a>] [--model] [--effort]`（リード `routing.toml` の `[roles.lead]` があれば先頭の候補を付ける）、再開では `cos task resume <task> --project <slug> --role lead` です。ワーカーは呼び出し元のペインを分割した中で `cos task start <task> --project <slug> --role <役割> --agent <a> [--parent <COS_SESSION>]` を起動します。どれにも役割の手順（と、あれば `delegation.md`）のパスを付けます。`cos start` には `--prompt-file`、`cos task start|resume` には `--guide-file` です。
+タブの中で起動するのは `cos start --project <slug> [--resume]`（オーケストレーター）と `cos task start <task> --project <slug> --role lead [--agent <a>] [--model] [--effort]`（リード `routing.toml` の `[roles.lead]` があれば先頭の候補を付ける）、再開では `cos task resume <task> --project <slug> --role lead` です。ワーカーは呼び出し元のペインを分割した中で `cos task start <task> --project <slug> --role <役割> --agent <a> [--parent <COS_SESSION>]` を起動します。リードとワーカーには役割の手順（と、あれば `delegation.md`）のパスを `cos task start|resume` の `--guide-file` で付けます。オーケストレーターの `cos start` には手順を付けません（`~/COS/AGENTS.md` の委任の節から `herdr-cos --skill --role orchestrator` で読む）。
 
 ## 読み方
 
