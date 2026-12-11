@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { tabClosed, taskClean, taskDoneClose, workerClose } from "../lib/close.js";
 import { errorResult } from "../lib/herdr-cos.js";
 import { taskSendBack } from "../lib/send-back.js";
+import { leadResumeEntry } from "../lib/routing.js";
 import { resumable, status, statusSummary } from "../lib/status.js";
 import { taskWait } from "../lib/wait.js";
 import { approvalOf, buildCliArgs, resumableRows } from "../mod-logic.js";
@@ -384,7 +385,8 @@ describe("task send-back", () => {
     assert.deepEqual([out.delivered, out.session, f.sent, f.task.note], ["resumed", "s3", [], "差し戻し: 境界値"]);
     const { argv } = JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]);
     assert.equal(argv[argv.indexOf("--prompt-file") + 1], "/work/back.md");
-    assert.ok(!argv.includes("--guide-file"), "a resumed lead gets the message only");
+    assert.ok(!argv.includes("--guide-file"), "a resumed lead gets the message, not the procedure");
+    assert.equal(argv[argv.indexOf("--guide-file-on-new") + 1], leadResumeEntry());
   });
 
   it("puts the task back to waiting when the message cannot be sent", async () => {

@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { errorResult, taskResume } from "../lib/herdr-cos.js";
 import { parseCli } from "../lib/cli.js";
-import { skillText } from "../lib/routing.js";
+import { leadResumeEntry, skillText } from "../lib/routing.js";
 import { status, statusSummary } from "../lib/status.js";
 import { taskDone, workerStart, workerSummary } from "../lib/worker.js";
 import { errorReply, makeFakes, projectReply, taskReply } from "./fakes.mjs";
@@ -263,9 +263,9 @@ describe("task resume", () => {
     const first = await taskResume(f.deps, "t1", { project: "demo" });
     assert.equal(first.lead, "resumed");
     assert.deepEqual(first.resume, { from: "s1", conversation: true, status: null, worktrees: [], agent: "claude" });
-    assert.deepEqual(f.calls.cos[2], ["task", "resume", "t1", "--project", "demo", "--role", "lead", "--print", "--json"]);
+    assert.deepEqual(f.calls.cos[2], ["task", "resume", "t1", "--project", "demo", "--role", "lead", "--guide-file-on-new", leadResumeEntry(), "--print", "--json"]);
     const tabNew = f.calls.herdr.find((c) => c[1] === "tab.new");
-    assert.deepEqual(JSON.parse(tabNew[2]).argv, ["cos", "task", "resume", "t1", "--project", "demo", "--role", "lead"]);
+    assert.deepEqual(JSON.parse(tabNew[2]).argv, ["cos", "task", "resume", "t1", "--project", "demo", "--role", "lead", "--guide-file-on-new", leadResumeEntry()]);
 
     // The tab now exists with a stopped lead: resume runs in a new pane of that tab.
     f.state.spaces[0].tabs[0].terminals[0].pane = "pOld";
@@ -274,7 +274,7 @@ describe("task resume", () => {
     assert.equal(second.lead, "resumed");
     const split = JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]);
     assert.equal(split.pane, "pOld");
-    assert.deepEqual(split.argv.slice(4), ["cos", "task", "resume", "t1", "--project", "demo", "--role", "lead"]);
+    assert.deepEqual(split.argv.slice(4), ["cos", "task", "resume", "t1", "--project", "demo", "--role", "lead", "--guide-file-on-new", leadResumeEntry()]);
     assert.equal(f.creating().length, 1);
   });
 

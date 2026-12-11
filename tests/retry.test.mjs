@@ -1,4 +1,5 @@
 import { describe, it } from "node:test";
+import { leadResumeEntry } from "../lib/routing.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { errorResult, humanSummary } from "../lib/herdr-cos.js";
@@ -54,7 +55,9 @@ describe("task retry", () => {
     assert.deepEqual(only.argv, [
       "/bin/zsh", "-lic", '"$@"; exec "$0" -li', "/bin/zsh",
       "cos", "task", "resume", "t1", "--project", "demo", "--role", "lead", "--agent", "codex", "--retry-of", "s1",
-    ]); // no --guide-file: a retried lead gets no procedure
+      "--guide-file-on-new", leadResumeEntry(),
+    ]); // no --guide-file: a retried lead gets only the entry line, and only in a new conversation
+    assert.equal(readFileSync(leadResumeEntry(), "utf8"), "作業を始める前に `herdr-cos --skill --role lead` で手順と承認ルールを確認する。\n");
     assert.equal(f.state.paneNames[only.pane], "lead:codex");
     assert.match(humanSummary(out), /s1:claude → s2:codex/);
   });

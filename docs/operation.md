@@ -95,7 +95,7 @@
 - コアが失敗したら連携層は何も開かない
 - 連携層はコアの判断（ロック・競合・削除可否）を上書きしない
 - 閉じるのはタスクのタブと 稼働中と記録されたセッションのペインだけ オーケストレーターのタブ・ほかのタスクのタブ・手で開いたタブには触れない
-- 新しく起動するリードの最初の指示に役割の手順（`skill/`）と `delegation.md` を入れる 再開（`task resume`・send-back・`task retry`）には入れない ワーカーには何も足さない（`--guide-file` なし 担当の依頼だけ 手順は `herdr-cos --skill` で読める） オーケストレーターには入れず `~/COS/AGENTS.md` の委任の節から `herdr-cos --skill --role orchestrator` で読ませる
+- 新しく起動するリードの最初の指示に役割の手順（`skill/`）と `delegation.md` を入れる 再開（`task resume`・send-back・`task retry`）には入れない 再開が新しい会話になるときだけ `herdr-cos --skill --role lead` を指す 1 行（`skill/lead-resume.md`）を `--guide-file-on-new` で渡す（同じ会話を続けるときはコアが足さない） ワーカーには何も足さない（`--guide-file` なし 担当の依頼だけ 手順は `herdr-cos --skill` で読める） オーケストレーターには入れず `~/COS/AGENTS.md` の委任の節から `herdr-cos --skill --role orchestrator` で読ませる
 - Mod はコマンドパレットに操作を並べ 中では `herdr-cos` を呼ぶ
 - オーケストレーターとリードも同じ `herdr-cos` を端末から呼ぶ（Herdr App の外では使えない）
 
@@ -115,7 +115,7 @@
 | ファイル | 書く人 | 読む人 |
 | --- | --- | --- |
 | `brief.md` | オーケストレーター（`task new --brief`） 1 回だけ | リード（本文が最初の指示に入る） ワーカーには入れない（担当の依頼だけを渡す） |
-| `briefs/<セッション>-<役割>.md` | リードが渡した `--prompt-file` をコアが控える | ワーカー（本文が最初の指示に入る） |
+| `briefs/<セッション>-<役割>.md` | セッションに渡した `--prompt-file` をコアが控える（再開・再試行で新しい依頼がなければ前の控えを写す） | ワーカー：新しく起動したときと新しい `--prompt-file` のときだけ本文が最初の指示に入り 再開・再試行ではパスだけ リード：新しい会話の再開で以前のリードの控えのパスだけ |
 | `reports/<セッション>-<役割>-<回数>.md` | 書くたびに新しい番号で そのセッション自身 | リードの報告はオーケストレーター ワーカーの報告はリード |
 
 - `task.json` の `report` はリードの最新の報告 ワーカーの報告は `sessions[].report` 過去の分は `events`
@@ -157,7 +157,7 @@ Herdr App を読めないとき `herdr-cos status` は `host: null` でコアの
 
 - 検知：`herdr-cos status` のペインの状態（`blocked`・`error`）と `running: false`・`hc read`
 - 判断：オーケストレーターまたはリードが `routing.toml` の候補の順で次のエージェントを選ぶ（`herdr-cos routing --role <役割>` で順を確かめる）
-- リード：オーケストレーターが `herdr-cos task retry <task>` で `[roles.lead]` の次の候補に替える（進み具合のメモと前の報告は最初の指示に入る 候補が尽きたら何も変えない）
+- リード：オーケストレーターが `herdr-cos task retry <task>` で `[roles.lead]` の次の候補に替える（新しい会話になるので 依頼・以前のリードへの追加の依頼・前の報告のパスと進み具合のメモの 1 行目 手順の入口の 1 行が最初の指示に入る 本文は入らない 候補が尽きたら何も変えない）
 - ワーカー：リードが `herdr-cos worker start --retry-of <s番号> --prompt-file <残りの指示>`（`routing.toml` で次の候補を選び コアが `retry_of` を記録し `show` が `retry_chain` を返す）
 - 連鎖の上限は `routing.toml` の `[fallback] max_chain`（例 3） 自動の切り替えはしない
 - 信頼の確認：codex・antigravity・claude は新しいリポジトリで最初に出る エージェントが勝手に承認せず オーナーに確かめる
