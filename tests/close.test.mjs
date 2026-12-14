@@ -3,9 +3,8 @@ import assert from "node:assert/strict";
 import { tabClosed, taskClean, taskDoneClose, workerClose } from "../lib/close.js";
 import { errorResult } from "../lib/herdr-cos.js";
 import { taskSendBack } from "../lib/send-back.js";
-import { leadResumeEntry } from "../lib/routing.js";
 import { resumable, status, statusSummary } from "../lib/status.js";
-import { taskWait } from "../lib/wait.js";
+import { taskWait, waitSummary } from "../lib/wait.js";
 import { approvalOf, buildCliArgs, resumableRows } from "../mod-logic.js";
 import { closedTabs, readTabs, tabClosedArgs } from "../mod-watch.js";
 import { errorReply, makeFakes, projectReply, taskReply } from "./fakes.mjs";
@@ -13,8 +12,8 @@ import { errorReply, makeFakes, projectReply, taskReply } from "./fakes.mjs";
 const session = (id, role, terminal, extra = {}) => ({ id, role, agent: "claude", running: true, host_env: { HC_TERMINAL_ID: terminal }, ...extra });
 const pane = (terminal, st = "idle") => ({ terminal, pane: `p-${terminal}`, name: null, status: st });
 
-/** The project's space: orchestrator, task t1 (lead + worker + shell), another task, a tab opened by hand. */
-const window = (lead = "idle", worker = "idle") => [
+/** The project's space: orchestrator, task t1 (worker + impl + shell), another task, a tab opened by hand. */
+const window = (w1 = "idle", w2 = "idle") => [
   {
     id: "sp1",
     name: "demo",
@@ -22,8 +21,8 @@ const window = (lead = "idle", worker = "idle") => [
     machine: null,
     tabs: [
       { id: "tbO", name: "orchestrator", terminals: [pane("tO", "working")] },
-      { id: "tb1", name: "t1", terminals: [pane("tL", lead), pane("tW", worker), pane("tS", null)] },
-      { id: "tb2", name: "t2", terminals: [pane("t2L", "working")] },
+      { id: "tb1", name: "t1", terminals: [pane("t1", w1), pane("t2", w2), pane("tS", null)] },
+      { id: "tb2", name: "t2", terminals: [pane("t2W", "working")] },
       { id: "tbH", name: "notes", terminals: [pane("tH", null)] },
     ],
   },
@@ -44,7 +43,7 @@ const plan = (extra = {}) => ({
 
 /** A core holding task t1; sessions stop running when their terminal leaves the window. */
 function setup({ spaces = window(), task = {}, clean = plan(), sticky = false, reasons = {} } = {}) {
-  const state = { status: "active", sessions: [session("s1", "lead", "tL"), session("s2", "impl", "tW")], ...task };
+  const state = { status: "active", sessions: [session("s1", "worker", "t1"), session("s2", "impl", "t2")], ...task };
   const f = makeFakes({
     spaces,
     core: (args) => {
@@ -53,7 +52,13 @@ function setup({ spaces = window(), task = {}, clean = plan(), sticky = false, r
       const sessions = state.sessions.map((s) => ({ ...s, running: s.running && (sticky || shown.includes(s.host_env.HC_TERMINAL_ID)) }));
       if (key === "project show") return projectReply("demo");
       if (key === "task show") return taskReply("t1", "demo", { ...state, sessions });
-      if (key === "task list") return { schema: "cos.task-list/1", ok: true, tasks: [{ id: "t1", project: "demo", status: state.status }] };
+      if (key === "task list") {
+        return {
+          schema: "cos.task-list/1",
+          ok: true,
+          tasks: [{ id: "t1", project: "demo", status: state.status, running_sessions: sessions.filter((s) => s.running).length, interrupted: false }],
+        };
+      }
       if (key === "task done") {
         state.status = "done";
         return taskReply("t1", "demo", { ...state, sessions });
@@ -87,7 +92,7 @@ describe("task done --close", () => {
     assert.equal(out.task.status, "done");
   });
 
-  it("closes and records nothing while the lead or a worker is working", async () => {
+  it("closes and records nothing while any worker is working", async () => {
     for (const [spaces, id] of [[window("working"), "s1"], [window("idle", "working"), "s2"]]) {
       const f = setup({ spaces });
       const err = await failure(taskDoneClose(f.deps, "t1", { project: "demo" }));
@@ -99,13 +104,13 @@ describe("task done --close", () => {
   it("does not close a running session that reports no state, and says how to go on", async () => {
     const f = setup({ spaces: window(null) });
     const err = await failure(taskDoneClose(f.deps, "t1", { project: "demo" }));
-    assert.deepEqual([err.error.code, err.exit, err.sessions.map((s) => [s.id, s.terminal])], ["state_unknown", 4, [["s1", "tL"]]]);
-    assert.match(err.error.hint, /hc read tL.*\/exit/);
+    assert.deepEqual([err.error.code, err.exit, err.sessions.map((s) => [s.id, s.terminal])], ["state_unknown", 4, [["s1", "t1"]]]);
+    assert.match(err.error.hint, /hc read t1.*\/exit/);
     const g = setup({ spaces: window("idle", null) });
     assert.equal((await failure(workerClose(g.deps, "s2", { task: "t1", project: "demo" }))).error.code, "state_unknown");
     assert.deepEqual([f.did(), g.did(), f.core("done")], [[], [], []]);
     // Its CLI has ended: what is left is a shell, which never reports a state.
-    const ended = setup({ spaces: window(null), task: { sessions: [session("s1", "lead", "tL", { running: false })] } });
+    const ended = setup({ spaces: window(null), task: { sessions: [session("s1", "worker", "t1", { running: false })] } });
     assert.equal((await taskDoneClose(ended.deps, "t1", { project: "demo" })).close.closed, true);
   });
 
@@ -129,16 +134,18 @@ describe("task done --close", () => {
 
 describe("worker close", () => {
   const opts = { task: "t1", project: "demo" };
-  it("closes the worker's pane, but not a working one or the lead's", async () => {
+  it("closes any worker's pane (including role=worker), but not a working one", async () => {
     const f = setup();
     assert.equal((await workerClose(f.deps, null, { ...opts, role: "impl" })).closed, true);
-    assert.deepEqual(f.did(), [["pane.close", { pane: "p-tW" }]]);
+    assert.deepEqual(f.did(), [["pane.close", { pane: "p-t2" }]]);
+
+    const primary = setup();
+    assert.equal((await workerClose(primary.deps, "s1", opts)).closed, true);
+    assert.deepEqual(primary.did(), [["pane.close", { pane: "p-t1" }]]);
 
     const busy = setup({ spaces: window("idle", "working") });
     assert.equal((await failure(workerClose(busy.deps, "s2", opts))).error.code, "working");
-    const lead = setup();
-    assert.equal((await failure(workerClose(lead.deps, "s1", opts))).exit, 2);
-    assert.deepEqual([busy.did(), lead.did()], [[], []]);
+    assert.deepEqual(busy.did(), []);
   });
 });
 
@@ -206,7 +213,7 @@ describe("a tab closed by hand", () => {
     panes: spaces.flatMap((s) => s.tabs).flatMap((t) => t.terminals.map((x) => ({ ...x, tab: t.id }))),
   });
   const without = (id) => window().map((s) => ({ ...s, tabs: s.tabs.filter((t) => t.id !== id) }));
-  const opts = { project: "demo", terminal: ["tL", "tW", "tS"] };
+  const opts = { project: "demo", terminal: ["t1", "t2", "tS"] };
 
   it("is seen when only the tab goes, and recorded as done", async () => {
     const before = readTabs(live(window()));
@@ -236,23 +243,26 @@ describe("a tab closed by hand", () => {
     fewer[0].tabs[1].terminals.pop();
     assert.deepEqual(closedTabs(before, live(fewer)), []);
     assert.deepEqual(closedTabs(before, { ...live(without("tb1")), machines: [{ name: null, layout: "unavailable" }] }), []);
-    const f = setup({ spaces: without("tb1"), reasons: { tL: "holder_lost" } });
+    const f = setup({ spaces: without("tb1"), reasons: { t1: "holder_lost" } });
     assert.equal((await tabClosed(f.deps, opts)).reason, "not_closed_by_hand");
     assert.deepEqual(f.core("done"), []);
   });
 
-  it("is decided by the latest lead's terminal alone", async () => {
-    // The worker's pane was closed by hand, then the lead's shell ended by itself.
-    const exited = setup({ spaces: without("tb1"), reasons: { tL: "exited" } });
+  it("requires all task workers to have stopped and unmarked terminals to be killed", async () => {
+    // One worker's pane was closed by hand, then the remaining worker's shell ended by itself.
+    const exited = setup({ spaces: without("tb1"), reasons: { t1: "exited", t2: "killed" } });
     assert.equal((await tabClosed(exited.deps, opts)).reason, "not_closed_by_hand");
-    // The worker's pane was moved to another tab, and only that tab was closed.
-    const worker = setup({ task: { sessions: [session("s1", "lead", "tL", { running: false }), session("s2", "impl", "tW")] } });
-    assert.equal((await tabClosed(worker.deps, { project: "demo", terminal: ["tW"] })).reason, "no_task");
-    assert.deepEqual([exited.core("done"), worker.core("done")], [[], []]);
+    // Another worker of the same task is still running in another tab: do not mark done.
+    const stillRunning = setup({
+      spaces: window(),
+      task: { sessions: [session("s1", "worker", "t1", { running: true }), session("s2", "impl", "t2", { running: true })] },
+    });
+    assert.equal((await tabClosed(stillRunning.deps, { project: "demo", terminal: ["t2"] })).reason, "session_running");
+    assert.deepEqual([exited.core("done"), stillRunning.core("done")], [[], []]);
     // A worker moved out of the task's tab does not hide that the tab was closed.
     const moved = without("tb1");
-    moved[0].tabs[0].terminals.push(pane("tW"));
-    assert.deepEqual(closedTabs(readTabs(live(window())), live(moved)).map((t) => t.terminals), [["tL", "tS"]]);
+    moved[0].tabs[0].terminals.push(pane("t2"));
+    assert.deepEqual(closedTabs(readTabs(live(window())), live(moved)).map((t) => t.terminals), [["t1", "tS"]]);
   });
 
   it("is still recorded after worker close", async () => {
@@ -281,10 +291,10 @@ describe("a tab closed by hand", () => {
 
   it("shows in status and comes first among the tasks to resume", async () => {
     const tasks = [
-      { id: "a", project: "demo", status: "done", lead: { running: false }, updated_at: "2026-12-10T12:00:00+09:00" },
-      { id: "b", project: "demo", status: "active", lead: { running: false }, lead_interrupted: true, updated_at: "2026-12-10T11:00:00+09:00" },
-      { id: "c", project: "demo", status: "done", closed_by: "tab", lead: { running: false }, updated_at: "2026-12-10T10:00:00+09:00" },
-      { id: "d", project: "demo", status: "active", lead: { running: true } },
+      { id: "a", project: "demo", status: "done", running_sessions: 0, interrupted: false, updated_at: "2026-12-10T12:00:00+09:00" },
+      { id: "b", project: "demo", status: "active", running_sessions: 0, interrupted: true, updated_at: "2026-12-10T11:00:00+09:00" },
+      { id: "c", project: "demo", status: "done", closed_by: "tab", running_sessions: 0, interrupted: false, updated_at: "2026-12-10T10:00:00+09:00" },
+      { id: "d", project: "demo", status: "active", running_sessions: 1, interrupted: false },
     ];
     const f = makeFakes({
       spaces: [],
@@ -300,36 +310,62 @@ describe("a tab closed by hand", () => {
 });
 
 describe("task wait", () => {
-  const run = async (replies, spaces = window("working")) => {
+  const run = async (replies, spaces = window("working"), { terminalInfo } = {}) => {
     let i = 0;
     let at = 0;
     const f = makeFakes({
-      spaces,
+      spaces: spaces ?? [],
       core: (args) =>
         args[1] === "show" ? { ...taskReply("t1", "demo", replies[Math.min(i++, replies.length - 1)]), closed_by: replies[Math.min(i, replies.length) - 1].closed_by } : null,
     });
+    if (spaces === null) f.deps.herdrApp = async () => ({ code: 1, stdout: "", stderr: "no window" });
+    if (terminalInfo) f.deps.terminalInfo = terminalInfo;
     f.deps.clock = () => at;
     f.deps.sleep = async (ms) => {
       at += ms;
     };
     const out = await taskWait(f.deps, ["t1"], { project: "demo", timeout: 60 });
     assert.equal(f.calls.herdr.some((c) => c[0] === "do"), false);
-    return { out, event: out.tasks[0]?.event ?? null, polls: i };
+    return { out, event: out.tasks[0]?.event ?? null, session: out.tasks[0]?.session ?? null, polls: i };
   };
-  const working = { status: "active", sessions: [session("s1", "lead", "tL")] };
-  const lead = (extra) => ({ status: "active", sessions: [session("s1", "lead", "tL", { running: false, ...extra })] });
+  const working = { status: "active", sessions: [session("s1", "worker", "t1")] };
+  const stopped = (extra) => ({ status: "active", sessions: [session("s1", "worker", "t1", { running: false, ...extra })] });
 
-  it("returns when the task waits, the lead ended or the lead is blocked; at once when it already is", async () => {
-    for (const [reply, event] of [[{ ...working, status: "waiting" }, "waiting"], [lead({ ended_at: "x" }), "lead_stopped"], [lead({ interrupted: true }), "lead_interrupted"]]) {
+  it("returns when a worker becomes idle/done, blocked, error, stopped, interrupted or waiting", async () => {
+    for (const [reply, event] of [
+      [{ ...working, status: "waiting" }, "waiting"],
+      [stopped({ ended_at: "x" }), "worker_stopped"],
+      [stopped({ interrupted: true }), "worker_interrupted"],
+    ]) {
       const now = await run([reply]);
       assert.deepEqual([now.event, now.polls], [event, 1]);
       assert.equal((await run([working, working, reply])).event, event);
     }
-    assert.deepEqual((await run([working], window("blocked"))).event, "lead_blocked");
+    for (const [paneState, event] of [
+      ["idle", "worker_idle"],
+      ["done", "worker_idle"],
+      ["blocked", "worker_blocked"],
+      ["error", "worker_error"],
+    ]) {
+      const res = await run([working], window(paneState));
+      assert.equal(res.event, event);
+      assert.deepEqual(res.session, { id: "s1", role: "worker", agent: "claude", terminal: "t1" });
+    }
+    const idleOut = await run([working], window("idle"));
+    assert.match(waitSummary(idleOut.out), /ワーカーのターンが終わりました（s1 worker:claude・端末 t1）/);
+  });
+
+  it("falls back to hc get status when Herdr App window is unavailable", async () => {
+    const res = await run([working], null, {
+      terminalInfo: async (t) => (t === "t1" ? { pid: 100, foregroundPid: null, labels: {}, status: "idle" } : null),
+    });
+    assert.equal(res.event, "worker_idle");
+    assert.equal(res.out.host, "hc");
+    assert.equal(res.session.terminal, "t1");
   });
 
   it("reports a tab closed by hand as that, not as the interruption seen first", async () => {
-    const { event } = await run([working, lead({ interrupted: true }), { ...lead({ interrupted: true }), status: "done", closed_by: "tab" }]);
+    const { event } = await run([working, stopped({ interrupted: true }), { ...stopped({ interrupted: true }), status: "done", closed_by: "tab" }]);
     assert.equal(event, "tab_closed");
   });
 
@@ -341,23 +377,27 @@ describe("task wait", () => {
 
 describe("task send-back", () => {
   const MESSAGE = "# テストが足りない\n\n境界値も確かめる\n";
-  /** A core whose task keeps its status; the lead runs unless stopped, and again once a pane or tab started it. */
+  /** A core whose task keeps its status; the worker runs unless stopped, and again once a pane or tab started it. */
   const core = (over = {}) => {
-    const state = { status: "waiting", running: true, note: "報告済み", ...over };
+    const state = { status: "waiting", running: true, note: "報告済み", extraSessions: [], ...over };
     const f = makeFakes({
-      spaces: window(),
+      spaces: window("working"),
       core: (args) => {
         const key = args.slice(0, 2).join(" ");
         const value = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
         if (key === "project show") return projectReply("demo");
-        if (key === "task resume") return { schema: "cos.launch-plan/1", ok: true, resume: { from: "s1", conversation: true }, record: { agent: "claude" } };
+        if (key === "task resume") return { schema: "cos.launch-plan/1", ok: true, resume: { from: "s1", conversation: true }, record: { role: "worker", agent: "claude" } };
         if (key === "task update") {
           state.status = value("--status") ?? state.status;
           state.note = value("--note") ?? state.note;
         }
         const started = f.calls.herdr.some((c) => c[1] === "pane.split");
         if (started) state.status = "active";
-        const sessions = [session("s1", "lead", "tL", { running: state.running }), ...(started ? [session("s3", "lead", "tN")] : [])];
+        const sessions = [
+          session("s1", "worker", "t1", { running: state.running }),
+          ...state.extraSessions,
+          ...(started ? [session("s3", "worker", "tN")] : []),
+        ];
         return taskReply("t1", "demo", { status: state.status, progress: { note: state.note }, sessions });
       },
     });
@@ -369,24 +409,32 @@ describe("task send-back", () => {
   };
   const opts = { project: "demo", messageFile: "back.md" };
 
-  it("makes the task active, keeps the point and sends to the running lead, so wait waits again", async () => {
+  it("makes the task active, keeps the point and sends ONLY pure message text (no COS boilerplate) to the running worker", async () => {
     const f = core();
     const out = await taskSendBack(f.deps, "t1", opts);
     assert.deepEqual([out.delivered, out.session, f.task.note], ["sent", "s1", "差し戻し: テストが足りない"]);
     const [[terminal, text, status]] = f.sent;
-    assert.deepEqual([terminal, status], ["tL", "active"]);
-    assert.match(text, /境界値も確かめる/);
+    assert.deepEqual([terminal, status], ["t1", "active"]);
+    assert.equal(text, MESSAGE.trim());
+    assert.doesNotMatch(text, /cos task update/);
     assert.equal((await taskWait(f.deps, ["t1"], { project: "demo", timeout: 0 })).timed_out, true);
   });
 
-  it("resumes a stopped lead with the message", async () => {
+  it("requires --session or --role when multiple workers are running, and sends to the chosen one", async () => {
+    const f = core({ extraSessions: [session("s2", "review", "t2", { running: true })] });
+    assert.equal((await failure(taskSendBack(f.deps, "t1", opts))).error.code, "usage");
+    const out = await taskSendBack(f.deps, "t1", { ...opts, role: "review" });
+    assert.deepEqual([out.delivered, out.session, f.sent[0][0]], ["sent", "s2", "t2"]);
+  });
+
+  it("resumes a stopped worker with the message and no --guide-file or --guide-file-on-new", async () => {
     const f = core({ running: false });
     const out = await taskSendBack(f.deps, "t1", { ...opts, note: "境界値" });
     assert.deepEqual([out.delivered, out.session, f.sent, f.task.note], ["resumed", "s3", [], "差し戻し: 境界値"]);
     const { argv } = JSON.parse(f.calls.herdr.find((c) => c[1] === "pane.split")[2]);
     assert.equal(argv[argv.indexOf("--prompt-file") + 1], "/work/back.md");
-    assert.ok(!argv.includes("--guide-file"), "a resumed lead gets the message, not the procedure");
-    assert.equal(argv[argv.indexOf("--guide-file-on-new") + 1], leadResumeEntry());
+    assert.ok(!argv.includes("--guide-file"), "no --guide-file");
+    assert.ok(!argv.includes("--guide-file-on-new"), "no --guide-file-on-new");
   });
 
   it("puts the task back to waiting when the message cannot be sent", async () => {

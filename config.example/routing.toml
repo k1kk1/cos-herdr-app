@@ -38,7 +38,7 @@ model = "gemini-pro-orchestrator-argon"
 [roles.orchestrator]
 candidates = ["claude", "codex", "orchestrator-neon"]
 
-[roles.lead]
+[roles.worker]
 candidates = ["claude", "codex", "gemini-4-neon"]
 
 # 実装・バグ修正・単体テスト・CLI/DB の検証

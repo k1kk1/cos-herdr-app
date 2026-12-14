@@ -100,8 +100,8 @@ describe("mod dialog", () => {
       task: { id: "t-1" },
       space: { name: "cos", created: false },
       tab: { name: "t-1", created: true },
-      lead: "started",
+      worker: "started",
     });
-    assert.deepEqual(n, { title: "タスク t-1", body: "スペース cos / タブ t-1（新規）\nリードを起動しました" });
+    assert.deepEqual(n, { title: "タスク t-1", body: "スペース cos / タブ t-1（新規）\nワーカーを起動しました" });
   });
 });

@@ -101,6 +101,8 @@ candidates = [
     const doc = parseToml(EXAMPLE);
     assert.deepEqual(shapeProblems(doc), []);
     const r = resolveRouting(doc);
+    assert.ok("worker" in r.roles);
+    assert.ok(!("lead" in r.roles));
     assert.deepEqual(r.roles.impl.candidates.map((c) => c.agent), ["codex", "claude", "antigravity"]);
     assert.equal(r.roles.review.differ_from, "impl");
   });
@@ -290,19 +292,19 @@ describe("CLI", () => {
     assert.equal(out.fallback.max_chain, 3);
   });
 
-  it("--skill prints the role's guide, then the user's delegation.md", async () => {
+  it("--skill prints the orchestrator guide and delegation.md, and rejects worker/lead roles", async () => {
     const { deps } = makeDeps();
     deps.readFile = async (p) =>
       p.endsWith("delegation.md") ? "# 自分の決まり\n" : p.includes("/skill/") ? readFileSync(p, "utf8") : null;
-    for (const [argv, title] of [
-      [["--skill"], "オーケストレーター"],
-      [["--skill", "--role", "lead"], "リード"],
-      [["--skill", "--role", "review"], "ワーカー"],
-    ]) {
+    for (const argv of [["--skill"], ["--skill", "--role", "orchestrator"]]) {
       const res = await capture(argv, deps);
       assert.equal(res.code, 0, res.err);
-      assert.ok(res.out.startsWith(`# Herdr App での手順：${title}\n`), argv.join(" "));
+      assert.ok(res.out.startsWith("# Herdr App での手順：オーケストレーター\n"), argv.join(" "));
       assert.ok(res.out.endsWith("\n\n# 自分の決まり\n"));
+    }
+    for (const role of ["lead", "worker", "review"]) {
+      const res = await capture(["--skill", "--role", role], deps);
+      assert.equal(res.code, 2, role);
     }
   });
 

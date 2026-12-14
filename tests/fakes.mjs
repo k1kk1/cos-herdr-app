@@ -75,17 +75,20 @@ export function makeFakes(init = {}) {
     if (command === "space.new") {
       const space = { id: nextId("sp"), name: a.name ?? null, folder: a.folder, machine: null, active: true, tabs: [] };
       const terminal = nextId("t");
-      const tab = { id: nextId("tb"), name: a.tab ?? "1", active: true, settled: false, terminals: [{ terminal }], argv: a.argv ?? null };
+      const pane = nextId("p");
+      const tab = { id: nextId("tb"), name: a.tab ?? "1", active: true, settled: false, terminals: [{ terminal, pane }], argv: a.argv ?? null };
       space.tabs.push(tab);
       state.spaces.push(space);
-      return { code: 0, stdout: JSON.stringify({ pane: nextId("p"), terminal }), stderr: "" };
+      return { code: 0, stdout: JSON.stringify({ space: space.id, tab: tab.id, pane, terminal }), stderr: "" };
     }
     if (command === "tab.new") {
       const space = state.spaces.find((s) => s.id === a.space);
       if (!space) return { code: 1, stdout: JSON.stringify({ error: "no such space" }), stderr: "" };
       const terminal = nextId("t");
-      space.tabs.push({ id: nextId("tb"), name: a.name ?? String(space.tabs.length + 1), terminals: [{ terminal }], argv: a.argv ?? null });
-      return { code: 0, stdout: JSON.stringify({ pane: nextId("p"), terminal }), stderr: "" };
+      const pane = nextId("p");
+      const tab = { id: nextId("tb"), name: a.name ?? String(space.tabs.length + 1), terminals: [{ terminal, pane }], argv: a.argv ?? null };
+      space.tabs.push(tab);
+      return { code: 0, stdout: JSON.stringify({ tab: tab.id, pane, terminal }), stderr: "" };
     }
     if (command === "pane.split") {
       const hit = state.spaces.flatMap((sp) => sp.tabs).find((t) => t.terminals.some((x) => x.pane === a.pane));
@@ -123,8 +126,8 @@ export function makeFakes(init = {}) {
     const [k, ...v] = label.split("=");
     state.labels = { ...(state.labels ?? {}), [address]: { ...(state.labels?.[address] ?? {}), [k]: v.join("=") } };
   };
-  // The role guides are there; no delegation.md or routing.toml unless a test adds them.
-  const readFile = async (p) => (/\/skill\/(orchestrator|lead|worker)\.md$/.test(p) ? "guide\n" : null);
+  // Only the orchestrator guide exists; no delegation.md or routing.toml unless a test adds them.
+  const readFile = async (p) => (/\/skill\/orchestrator\.md$/.test(p) ? "guide\n" : null);
   const marks = new Set();
   const closing = {
     markClosing: async (ts) => ts.forEach((t) => marks.add(t)),

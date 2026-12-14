@@ -1,5 +1,5 @@
 // COS dialog for Herdr App: open or make a COS project (space + orchestrator
-// tab) or task (tab + lead), resume one or clean one up. Every operation runs
+// tab) or task (tab + worker), resume one or clean one up. Every operation runs
 // bin/herdr-cos; this view only collects the names and shows the outcome.
 //
 // With props { role: "watch" } the same Mod is the watcher instead: a floating

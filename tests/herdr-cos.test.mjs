@@ -122,32 +122,32 @@ describe("planProjectOpen", () => {
 describe("planTaskOpen", () => {
   const project = projectReply("cos").project;
   const task = taskReply("fix-20261209", "cos").task;
-  const lead = ["cos", "task", "start", "fix-20261209", "--project", "cos", "--role", "lead"];
+  const worker = ["cos", "task", "start", "fix-20261209", "--project", "cos", "--role", "worker"];
 
-  it("adds a tab named after the task in the project space and starts the lead", () => {
+  it("adds a tab named after the task in the project space and starts the worker", () => {
     const spaces = [{ id: "sp1", name: "cos", folder: `${WS}/cos`, tabs: [{ id: "tb1", name: "orchestrator" }] }];
     const plan = planTaskOpen({ task, project, spaces, cosBin: "cos" });
     assert.deepEqual(plan.steps, [
       { command: "space.select", args: { id: "sp1" } },
-      { command: "tab.new", args: { space: "sp1", name: "fix-20261209", folder: `${WS}/cos`, argv: lead } },
+      { command: "tab.new", args: { space: "sp1", name: "fix-20261209", folder: `${WS}/cos`, argv: worker } },
     ]);
-    assert.equal(plan.lead, "started");
+    assert.equal(plan.worker, "started");
   });
 
   it("only selects an existing task tab: the located one while running, the named one when stopped", () => {
     const spaces = [{ id: "sp1", name: "cos", folder: `${WS}/cos`, tabs: [{ id: "tb9", name: "fix-20261209" }] }];
     for (const [t, state, runningTabId] of [
-      [{ ...task, lead: { running: true } }, "running", "tb9"],
+      [{ ...task, sessions: [{ id: "s1", role: "worker", running: true, host_env: { HC_TERMINAL_ID: "t9" } }] }, "running", "tb9"],
       [task, "stopped", null],
     ]) {
       const plan = planTaskOpen({ task: t, project, spaces, cosBin: "cos", runningTabId });
       assert.deepEqual(plan.steps.map((s) => s.command), ["space.select", "tab.select"]);
-      assert.equal(plan.lead, state);
+      assert.equal(plan.worker, state);
     }
   });
 
-  it("makes no tab when the lead runs elsewhere", () => {
-    const t = { ...task, lead: { running: true } };
+  it("makes no tab when a worker runs elsewhere", () => {
+    const t = { ...task, sessions: [{ id: "s1", role: "worker", running: true }] };
     const spaces = [{ id: "sp1", name: "cos", folder: `${WS}/cos`, tabs: [] }];
     assert.deepEqual(planTaskOpen({ task: t, project, spaces, cosBin: "cos" }).steps, [
       { command: "space.select", args: { id: "sp1" } },
@@ -158,7 +158,7 @@ describe("planTaskOpen", () => {
   it("makes the project space with the task tab when the space is missing", () => {
     const plan = planTaskOpen({ task, project, spaces: [], cosBin: "cos" });
     assert.deepEqual(plan.steps, [
-      { command: "space.new", args: { name: "cos", folder: `${WS}/cos`, tab: "fix-20261209", argv: lead } },
+      { command: "space.new", args: { name: "cos", folder: `${WS}/cos`, tab: "fix-20261209", argv: worker } },
     ]);
   });
 });
@@ -184,14 +184,14 @@ describe("commands against stubbed core and window", () => {
     assert.equal(f.state.spaces.length, 1);
   });
 
-  it("task open twice: the second run selects the tab instead of starting another lead", async () => {
+  it("task open twice: the second run selects the tab instead of starting another worker", async () => {
     const spaces = [{ id: "sp1", name: "cos", folder: `${WS}/cos`, machine: null, tabs: [] }];
     const f = makeFakes({
       spaces,
       core: { "task show": taskReply("fix-20261209", "cos"), "project show": projectReply("cos") },
     });
     const first = await taskOpen(f.deps, "fix-20261209", { project: "cos" });
-    assert.equal(first.lead, "started");
+    assert.equal(first.worker, "started");
     assert.deepEqual(f.calls.cos[0], ["task", "show", "fix-20261209", "--project", "cos", "--json"]);
     assert.deepEqual(f.calls.cos[1], ["project", "show", "cos", "--json"]);
     const second = await taskOpen(f.deps, "fix-20261209", { project: "cos" });
@@ -243,22 +243,23 @@ describe("commands against stubbed core and window", () => {
       "--repo", "a", "--repo", "b", "--base", "main", "--no-worktree", "--brief", "/tmp/brief.md", "--json",
     ]);
     assert.equal(out.task.id, "login-fix-20261209");
-    assert.equal(out.lead, "started");
+    assert.equal(out.worker, "started");
   });
 
-  it("starts a new lead with the first [roles.lead] candidate, else the core's default", async () => {
-    const lead = async (toml) => {
+  it("starts a new worker with the first [roles.worker] candidate, else the core's default, with no --guide-file", async () => {
+    const workerArgs = async (toml) => {
       const f = makeFakes({ core: (a) => (a[0] === "task" ? taskReply(a[2], "cos") : projectReply("cos")) });
       const { readFile } = f.deps;
       f.deps.readFile = async (p) => (p.endsWith("/routing.toml") ? toml : readFile(p));
       await taskNew(f.deps, "fix-a", { project: "cos" });
       const argv = JSON.parse(f.creating()[0][2]).argv;
-      return argv.slice(argv.indexOf("lead") + 1, argv.indexOf("--guide-file"));
+      assert.ok(!argv.includes("--guide-file"), argv.join(" "));
+      return argv.slice(argv.indexOf("worker") + 1);
     };
     const models = '[models.x]\nagent = "claude"\nmodel = "m"\n[models.y]\nagent = "codex"\n';
-    assert.deepEqual(await lead(`schema = 1\n${models}[roles.lead]\ncandidates = ["x", "y"]\n`), ["--agent", "claude", "--model", "m"]);
-    assert.deepEqual(await lead(`schema = 1\n${models}[roles.impl]\ncandidates = ["y"]\n`), []);
-    assert.deepEqual(await lead(null), []);
+    assert.deepEqual(await workerArgs(`schema = 1\n${models}[roles.worker]\ncandidates = ["x", "y"]\n`), ["--agent", "claude", "--model", "m"]);
+    assert.deepEqual(await workerArgs(`schema = 1\n${models}[roles.impl]\ncandidates = ["y"]\n`), []);
+    assert.deepEqual(await workerArgs(null), []);
   });
 
   it("project new uses the project the core returns without a second lookup", async () => {
@@ -336,23 +337,25 @@ describe("running orchestrator beside a stopped orchestrator tab (review fix)", 
   });
 });
 
-describe("task open matches the lead by pid (review Low1)", () => {
-  const task = (lead) => taskReply("fix-a", "cos", { status: "active", lead });
+describe("task open matches running worker by host_env.HC_TERMINAL_ID", () => {
+  const task = (sessions) => taskReply("fix-a", "cos", { status: "active", sessions });
 
-  it("does not claim a stopped same-named tab when the lead runs in another terminal", async () => {
+  it("does not claim a stopped same-named tab when a worker runs in another terminal", async () => {
     const f = makeFakes({
       spaces: [{ id: "sp1", name: "cos", folder: `${WS}/cos`, machine: null, tabs: [{ id: "tb1", name: "fix-a", terminals: [{ terminal: "t1" }] }] }],
-      pids: { t1: 100 },
-      core: { "task show": task({ running: true, pid: 900 }), "project show": projectReply("cos") },
+      core: {
+        "task show": task([{ id: "s1", role: "worker", running: true, host_env: { HC_TERMINAL_ID: "t9" } }]),
+        "project show": projectReply("cos"),
+      },
     });
     const out = await taskOpen(f.deps, "fix-a", { project: "cos" });
-    assert.equal(out.lead, "running_unlocated");
+    assert.equal(out.worker, "running_unlocated");
     assert.equal(out.tab, null);
     assert.deepEqual(out.steps.map((s) => s.command), ["space.select"]);
     assert.equal(f.creating().length, 0);
   });
 
-  it("finds a renamed tab whose terminal runs the lead instead of making a new one", async () => {
+  it("finds a renamed tab whose terminal runs a worker instead of making a new one", async () => {
     const f = makeFakes({
       spaces: [
         {
@@ -366,23 +369,27 @@ describe("task open matches the lead by pid (review Low1)", () => {
           ],
         },
       ],
-      pids: { t1: 100, t2: 200 },
-      ancestors: { 201: [200, 1] },
-      core: { "task show": task({ running: true, pid: 201 }), "project show": projectReply("cos") },
+      core: {
+        "task show": task([{ id: "s1", role: "worker", running: true, host_env: { HC_TERMINAL_ID: "t2" } }]),
+        "project show": projectReply("cos"),
+      },
     });
     const out = await taskOpen(f.deps, "fix-a", { project: "cos" });
-    assert.equal(out.lead, "running");
+    assert.equal(out.worker, "running");
     assert.deepEqual(out.tab, { id: "tb2", name: "login work", created: false });
     assert.equal(f.creating().length, 0);
   });
 
-  it("selects the named tab of a stopped lead without asking hc", async () => {
+  it("selects the named tab of a stopped task without asking hc", async () => {
     const f = makeFakes({
       spaces: [{ id: "sp1", name: "cos", folder: `${WS}/cos`, machine: null, tabs: [{ id: "tb1", name: "fix-a", terminals: [{ terminal: "t1" }] }] }],
-      core: { "task show": task({ running: false, pid: null }), "project show": projectReply("cos") },
+      core: {
+        "task show": task([{ id: "s1", role: "worker", running: false, host_env: { HC_TERMINAL_ID: "t1" } }]),
+        "project show": projectReply("cos"),
+      },
     });
     const out = await taskOpen(f.deps, "fix-a", { project: "cos" });
-    assert.equal(out.lead, "stopped");
+    assert.equal(out.worker, "stopped");
     assert.equal(out.tab.id, "tb1");
     assert.equal(f.calls.hc, undefined);
   });

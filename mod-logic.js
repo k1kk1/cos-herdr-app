@@ -97,7 +97,7 @@ export function resumableRows(result, project) {
             ? "片付け済み"
             : t.status === "done"
               ? "完了"
-              : t.lead_interrupted
+              : t.interrupted
                 ? "中断"
                 : "停止中",
     }));
@@ -200,13 +200,14 @@ export async function runCli({ exec, homeDir, binPath, args, timeout = 600000 })
   return { ok: false, error: lastError, result: null };
 }
 
-const LEAD = {
-  started: "リードを起動しました",
-  resumed: "リードを再開しました",
-  running: "リードは稼働中です",
-  stopped: "既存のタブを選びました（リードは停止中）",
-  running_elsewhere: "リードは別の場所で稼働中です",
-  running_unlocated: "リードは稼働中です（タブは特定できませんでした）",
+const WORKER = {
+  started: "ワーカーを起動しました",
+  resumed: "ワーカーを再開しました",
+  replaced: "ワーカーを次の候補に替えました",
+  running: "ワーカーは稼働中です",
+  stopped: "既存のタブを選びました（ワーカーは停止中）",
+  running_elsewhere: "ワーカーは別の場所で稼働中です",
+  running_unlocated: "ワーカーは稼働中です（タブは特定できませんでした）",
 };
 const ORCH = {
   started: "オーケストレーターを新しい会話で起動しました",
@@ -231,7 +232,7 @@ export function successNotice(result) {
     .filter(Boolean)
     .join(" / ");
   if (result.schema === "herdr-cos.task/1") {
-    return { title: `タスク ${result.task.id}`, body: [where, LEAD[result.lead] ?? result.lead, result.hint].filter(Boolean).join("\n") };
+    return { title: `タスク ${result.task.id}`, body: [where, WORKER[result.worker] ?? result.worker, result.hint].filter(Boolean).join("\n") };
   }
   return {
     title: `プロジェクト ${result.project.slug}`,

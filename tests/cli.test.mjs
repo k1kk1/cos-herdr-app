@@ -8,7 +8,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCli } from "../lib/cli.js";
-import { guidePath } from "../lib/routing.js";
 import { WS, errorReply, projectReply, taskReply } from "./fakes.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -72,17 +71,17 @@ describe("bin/herdr-cos with stubbed core and window", () => {
     assert.equal(created.length, 1);
   });
 
-  it("task new opens the task tab with the lead in the project space", async () => {
+  it("task new opens the task tab with a worker in the project space (no guide injection)", async () => {
     const spaces = [{ id: "sp1", name: "demo", folder: `${WS}/demo`, machine: null, tabs: [{ id: "tb1", name: "orchestrator" }] }];
     setup({ "task new": taskReply("fix-20261209", "demo"), "project show": projectReply("demo") }, spaces);
     const res = await run(["task", "new", "fix-20261209", "--project", "demo", "--title", "Fix", "--json"]);
     assert.equal(res.code, 0, res.stderr);
     const out = JSON.parse(res.stdout);
     assert.equal(out.schema, "herdr-cos.task/1");
-    assert.equal(out.lead, "started");
+    assert.equal(out.worker, "started");
     const window = JSON.parse(readFileSync(join(dir, "window.json"), "utf8"));
     const tab = window.spaces[0].tabs.find((t) => t.name === "fix-20261209");
-    assert.deepEqual(tab.argv, [STUB_COS, "task", "start", "fix-20261209", "--project", "demo", "--role", "lead", "--guide-file", guidePath("lead")]);
+    assert.deepEqual(tab.argv, [STUB_COS, "task", "start", "fix-20261209", "--project", "demo", "--role", "worker"]);
     assert.deepEqual(log("cos.log")[0], ["task", "new", "fix-20261209", "--project", "demo", "--title", "Fix", "--json"]);
   });
 
@@ -119,6 +118,8 @@ describe("argument parsing", () => {
       ["project", "new", "x", "--root", "/a", "--clone", "u"],
       ["project", "open", "a/b"],
       ["task", "open", "t", "extra"],
+      ["task", "retry", "t", "--session", "s1", "--role", "worker"],
+      ["task", "send-back", "t", "--message-file", "m.md", "--session", "s1", "--role", "worker"],
       ["space", "open", "x"],
     ]) {
       assert.throws(() => parseCli(argv), (e) => e.code === "usage" && e.exit === 2, argv.join(" "));
