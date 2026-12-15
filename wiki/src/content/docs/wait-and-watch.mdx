@@ -1,0 +1,88 @@
+---
+title: 待機と監視
+description: ワーカーが cos task update を呼ばない 2 層モデルでの task wait 端末状態検知と mod-watch.js の手動タブクローズ検知
+---
+
+import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
+
+**ワーカーは `cos task update` を呼ばない前提のため、返却は `task wait` が端末状態から検知し、手動で閉じたタブは `mod-watch.js` が `task tab-closed` で完了として記録する**
+
+## 状態の分担と検知の全体像
+
+**タスクの記録とロックはコア、生きているペインの `working` / `idle` / `blocked` / `error` は Herdr App（`hc`）が持つ**
+
+```mermaid
+flowchart TB
+  W["ワーカー端末<br>working / idle / blocked / error"] --> HA["Herdr App / hc<br>herdr-app ls ・ hc get"]
+  W --> Core["COS コア<br>task.json ・ sN.lock"]
+  HA --> Wait["herdr-cos task wait<br>3 秒間隔でポーリング"]
+  Core --> Wait
+  HA --> Watch["mod-watch.js<br>1 秒監視 → 2 秒後に tab-closed"]
+```
+
+| 情報の持ち主 | 保持している内容 |
+| --- | --- |
+| COS コア（`task.json`・ロック） | タスクの `status`・`progress`・`report`・`closed_by`、各セッションの `running`・`interrupted`・`host_env.HC_TERMINAL_ID` |
+| Herdr App（`herdr-app ls`・`hc get`） | 端末の稼働状態（`working`・`idle`・`done`・`blocked`・`error`）、終了理由（`reason: "killed"` 等）、タブ・ペイン配置 |
+
+## `task wait` の端末状態検知
+
+**3 秒ごとに `cos task show --json` とペイン状態を読み、ウィンドウが読めないときは `hc get` にフォールバックする**
+
+<Tabs>
+<TabItem label="返すイベント一覧">
+
+| `tasks[].event` | 発生する条件 |
+| --- | --- |
+| `worker_error` | 稼働中ワーカーの端末状態が `error`（稼働中の最優先） |
+| `worker_blocked` | 稼働中ワーカーの端末状態が `blocked`（入力待ち・承認待ち等） |
+| `worker_idle` | 稼働中ワーカーの端末状態が `idle` または `done`（ターン完了） |
+| `worker_stopped` | 稼働中セッションがなく、最新セッションが通常終了（`interrupted !== true`） |
+| `worker_interrupted` | 稼働中セッションがなく、最新セッションが中断（`interrupted === true`）。待機中に発生した場合は 15 秒続いてから返す |
+| `waiting` | コアの `task.status` が `waiting`（オーケストレーターが判断待ちを記録済みなど） |
+| `tab_closed` | タスクが `done`・`abandoned`・`cleaned` で `closed_by === "tab"` |
+| `finished` | `tab_closed` 以外の `done`・`abandoned`・`cleaned` |
+
+</TabItem>
+<TabItem label="フォールバックと猶予">
+
+- **ウィンドウ不可時の `hc get` フォールバック**：`herdr-app ls` がエラー（ウィンドウ非表示・未起動など）でも失敗せず、稼働中セッションの `HC_TERMINAL_ID` に対して `hc get <端末> --json` の `status` を並列取得して判定を続ける。出力の `host` には取得元（`"herdr-app"`・`"hc"`・`null`）が入る。
+- **複数ワーカー稼働時の優先順**：同一タスクに複数ワーカーが稼働している場合、`error` → `blocked` → `idle`/`done` の順で最初に見つかったセッションを `tasks[].session{id, role, agent, terminal}` として返す。
+- **中断の 15 秒猶予**：待機中にタブを手で閉じた場合、見張りが `closed_by: tab` を記録するまで数秒かかる。そのため待機開始後に起きた `worker_interrupted` は 15 秒間（`INTERRUPT_GRACE_MS`）継続してから返し、間に合えば `tab_closed` として報告する。
+- **タイムアウト**：`--timeout <秒>` を過ぎても該当イベントがなければ `timed_out: true`・終了コード `0` で戻る。
+
+</TabItem>
+</Tabs>
+
+## 手動タブクローズの検知（`mod-watch.js`）
+
+**レイアウトに置かれた不可視の見張り Mod がタブ消失を 1 秒ごとに監視し、2 秒後もスペースが残っていれば `herdr-cos task tab-closed` を呼ぶ**
+
+```mermaid
+flowchart TB
+  Tick["1 秒ごとの監視<br>local.layout === ready"] --> Gone["タブ消失＋スペース存続<br>移動ペインを除外"]
+  Gone --> Settle["2 秒後に再確認<br>SETTLE_MS = 2000"]
+  Settle --> Cmd["herdr-cos task tab-closed<br>印なし・全停止・reason=killed"]
+  Cmd --> Done["cos task done --closed-by tab<br>デスクトップ通知を表示"]
+```
+
+<Aside title="ウィンドウが隠れていても動作する">
+Herdr App はウィンドウが非表示のあいだ `render()` を呼ばないため、`main.js` は `init()` 内の `cx.timer.every(1000, ...)` で監視を実行します。ほかの登録済みマシンが到達不能でも、ローカルマシン（`machine === null`）の `layout === "ready"` だけを見て判定します。
+</Aside>
+
+### 起き方ごとの記録結果
+
+| 起きたこと | 記録と判定理由（`tab-closed` の `reason`） |
+| --- | --- |
+| タスクのタブだけを手で閉じ、スペースが残り、稼働中ワーカーが残らない | 完了（`recorded: true`、`cos task done --closed-by tab`）。作業中でも確認なしで記録し通知を出す |
+| 別タブに同じタスクの稼働中ワーカーが残っている | 記録しない（`session_running`） |
+| `task done --close`・`task clean`・`worker close` が閉じた | 記録しない（`closed_by_command`）。コマンド実行前に `~/.config/herdr-app/cos/closing/` へ端末ごとの印を置く（24 時間で削除） |
+| ワーカーの CLI だけが終わった・落ちた（`cos` は残っている） | 見張りは発火しない。`cos` が `session-end` を記録し、`task wait` は `worker_stopped` を返す |
+| `cos` ごと終了した・ペインだけ閉じた・スペースごと閉じた・アプリ終了や再起動 | 記録しない（`not_closed_by_hand` またはスペース消失により `tab-closed` 非呼出）。コア上は中断扱い |
+
+### 見張りの死活監視（`cos/watch.json`）
+
+- 見張りは 30 秒ごと（`BEAT_MS = 30000`）に `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/watch.json`（schema: `herdr-cos.watch/1`）へ、最終時刻 `at`・タブ一覧を読めているか `reading`・`herdr-cos` の実行結果 `cli` を書き出します。
+- 起動時と 30 分ごと（`TRY_MS`）に読み取り専用の `herdr-cos task resumable --json` を実行し、Node.js や `cos` の起動経路に問題がないかを事前に検証します。
+- `herdr-cos setup --check` は `watch.json` を読み、配置済みなのに動いていない・`herdr-cos` を実行できない場合に異常と再読み込み手順（`touch -h ~/.config/herdr-app/mods/herdr-cos`）を報告します。
+- 手で閉じて完了になったタスクも `herdr-cos status` に「手で閉じて完了」と表示され、`herdr-cos task resume` や Mod ダイアログの「タスクを再開する」で同じ会話に戻れます。

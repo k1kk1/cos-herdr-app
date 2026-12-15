@@ -1,0 +1,141 @@
+---
+title: コマンドリファレンス
+description: herdr-cos CLI 全コマンドの構文・オプション・環境変数・終了コードと Mod ダイアログ 7 操作
+---
+
+import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
+
+**すべての操作は `herdr-cos` CLI に集約されており、`--json` で機械可読な 1 つの JSON を返す。Mod ダイアログも同じ CLI を呼ぶ**
+
+<Aside>
+全体用タスク（`--global`）は Herdr App のタブに対応しておらず、指定すると引数エラー（終了コード `2`）になります。
+</Aside>
+
+## CLI 全コマンド一覧
+
+<Tabs>
+<TabItem label="プロジェクト">
+
+```sh
+herdr-cos project new <slug> [--name <名前>] [--root <path> | --clone <url>] [--memory] [--json]
+herdr-cos project open <slug> [--json]
+herdr-cos project resume <slug> [--new] [--json]
+```
+
+| コマンド | 働きと主なオプション |
+| --- | --- |
+| `project new <slug>` | `cos project new` で登録し、`project open` と同様にスペースとタブ `orchestrator` を開く。`--root` と `--clone` は同時指定不可 |
+| `project open <slug>` | 作業場所 `~/COS/projects/<slug>` に一致するローカルスペースを探して作る。稼働中ならロック pid でタブを選んで終了。停止中なら残ったタブ内で `pane.split` して新しい会話を起動し、稼働確認（最大 15 秒）後に止まった古いペインだけ閉じる |
+| `project resume <slug>` | `cos start --resume --print` で確かめてから直前の会話を続ける。`--new` は新しい会話で起動（稼働中なら止めずにタブを選び `hint` で案内） |
+
+</TabItem>
+<TabItem label="タスク">
+
+```sh
+herdr-cos task new [<task>] [--project <slug>] [--title <題名>] [--repo <name>]...
+                   [--base <ref>] [--branch <name>] [--no-worktree] [--brief <file>] [--role <役割>] [--json]
+herdr-cos task open <task> [--project <slug>] [--role <役割>] [--json]
+herdr-cos task resume <task> [--project <slug>] [--role <役割>] [--new] [--json]
+herdr-cos task retry <task> [--session <sN> | --role <役割>] [--project <slug>] [--json]
+herdr-cos task wait [<task>...] [--project <slug>] [--timeout <秒>] [--json]
+herdr-cos task send-back <task> --message-file <file> [--note <要点>]
+                         [--session <sN> | --role <役割>] [--project <slug>] [--json]
+herdr-cos task done <task> [--project <slug>] [--note <文>] [--close] [--json]
+herdr-cos task clean <task> [--project <slug>] [--yes] [--keep-branch] [--force] [--json]
+herdr-cos task resumable [--project <slug>] [--json]
+```
+
+| コマンド | 働きと主なオプション |
+| --- | --- |
+| `task new [<task>]` | `cos task new` で作成し、プロジェクトのスペースにタブ `<task>` を開いて初回ワーカー（既定 `--role worker`）を起動。`<task>` 省略時は ASCII の `--title` から `<name>-<YYYYMMDD>` を生成 |
+| `task open <task>` | 稼働中なら `host_env.HC_TERMINAL_ID` のタブを選択。停止中で同名タブがあれば選ぶだけ、タブが無ければ `tab.new` で `cos task start` を起動 |
+| `task resume <task>` | 稼働中なら選択のみ。停止中ならタスクタブ内の `pane.split`（無ければ `tab.new`）で `cos task resume` を起動し `<役割>:<エージェント>` と名付ける。`--new` は新しい会話。完了・片付け後でも再開可 |
+| `task retry <task>` | `working` や `state_unknown` でなければ、`routing.toml` の次の候補を `--print` で検証し、旧ペインを閉じて（単一ペインなら仮シェルでタブを維持）同じタブ内で次の候補を起動する |
+| `task wait [<task>...]` | 3 秒ごとにコアとペイン状態（読めなければ `hc get`）を読み、返却や終了・確認待ち・完了まで待つ。`<task>` 省略時は `active`・`waiting` すべて。`--timeout <秒>` で時間切れ時は `timed_out: true`（終了コード `0`） |
+| `task send-back <task>` | 稼働中なら `active` にして要点（`--note` または `--message-file` 1 行目）を記録し、`hc send` で純粋な本文だけを送る（失敗時は `waiting` へ戻す）。停止中なら `cos task resume --prompt-file` で再開して渡す。複数稼働時は `--session` か `--role` が必須 |
+| `task done <task>` | `cos task done` を記録。既定ではタブを閉じずに `tab.close` 手順を示すだけ。`--close` を付けると作業中が無いことを確認してタブを閉じ、全セッション停止後（最大 10 秒待機）に完了を記録 |
+| `task clean <task>` | `cos task clean` の計画を確認。`blocked_by` があれば `blocked`（4）。無ければ確認（TTY 以外は `--yes` 無しで `state: "planned"` を返す）→ タブを閉じる → `cos task clean --yes` で削除。`--keep-branch`・`--force` に対応 |
+| `task resumable` | 稼働セッションが 0 件で再開できるタスク一覧（手で閉じて完了 → 中断 → 停止中 → 完了 → 片付け済みの順） |
+
+- Mod の見張り専用の内部コマンドとして `herdr-cos task tab-closed --project <slug> --terminal <t>... --json` があります（[手動タブクローズ検知](wait-and-watch.mdx#手動タブクローズの検知mod-watchjs)）。
+
+</TabItem>
+<TabItem label="ワーカー">
+
+```sh
+herdr-cos worker start [--role <役割>] [--task <task>] [--project <slug>]
+                       [--agent <a> [--model <m>] [--effort <e>]] [--prompt-file <file>]
+                       [--new] [--retry-of <sN>] [--json]
+herdr-cos worker close <sN> | --role <役割> [--task <task>] [--project <slug>] [--json]
+```
+
+| コマンド | 働きと主なオプション |
+| --- | --- |
+| `worker start` | タスクのタブ内を `pane.split`（無ければ `tab.new` / `space.new`）してワーカーを起動し、`pane.rename` と `hc label`（`cos.pane`）で `<役割>:<エージェント>` と名付ける。オーケストレーターのタブからは決して分割しない。同じ役割が稼働中なら選択のみ、`--new` で `impl-2` のように番号付き並列起動。`--task`・`--project` 省略時は `COS_TASK`・`COS_PROJECT` を使用 |
+| `worker close` | セッション ID `<sN>` または `--role` のどちらか一方を指定し、結果回収済みのワーカーペインを閉じる。`working`・`state_unknown`・実行元ペイン自身（`own_pane`）は閉じない |
+
+</TabItem>
+<TabItem label="設定・状態・手順">
+
+```sh
+herdr-cos status [--project <slug>] [--json]
+herdr-cos setup [--check] [--memory] [--json]
+herdr-cos routing [--role <役割>] [--json]
+herdr-cos config check [--json]
+herdr-cos --skill [--role orchestrator]
+```
+
+| コマンド | 働きと主なオプション |
+| --- | --- |
+| `status` | `planned`・`active`・`waiting` と「手で閉じて完了」のタスクを取得し、各セッションを `HC_TERMINAL_ID` でペインと突き合わせる。Herdr App を読めないときは `host: null` でコア記録のみ返す |
+| `setup` | リンク・`routing.toml`・見張りレイアウト・`AGENTS.md` の委任節などを検査・整備する。`--check` は読み取り専用、`--memory` は COS Memory 登録も行う |
+| `routing` | `routing.toml` の役割ごとの候補を `agent`・`model`・`effort` まで解決して表示 |
+| `config check` | `routing.toml` の構文・参照と、各エージェントを `cos` が起動できるか（`cos start --global --agent <a> --print --json`）を検査。問題があれば終了コード `2` |
+| `--skill` | オーケストレーター専用手順（`skill/orchestrator.md` と `delegation.md`）を標準出力へ出す。`--role` に `orchestrator` 以外を渡すとエラー（終了コード `2`） |
+
+</TabItem>
+</Tabs>
+
+## スペース・タブ・ペインの保護ルール
+
+**閉じる対象と起動場所を厳格に限定し、作業中のセッションやオーナーの手動ペインを壊さない**
+
+- **オーケストレータータブの保護**：名前が `orchestrator`（または `orchestrator-N`）のタブと、オーケストレーターのロック `pid` を持つタブは、`task done --close`・`task clean`・`worker close`・`worker start` の分割対象から常に除外されます。
+- **作業中ガード**：`working` のペイン、または稼働中なのに状態を出していないペイン（`state_unknown`）が対象に含まれていれば、何も閉じず・何も記録せずに終了コード `4` で止まります。
+- **ログインシェルで包む**：`pane.split` は `argv` を直接実行するため、連携層が `/bin/zsh -lic '"$@"; exec "$0" -li'` で包んで PATH とフックを維持します。
+
+## 環境変数
+
+| 変数名 | 既定と役割 |
+| --- | --- |
+| `HERDR_COS_CORE` | `cos` の実行ファイル（既定: `PATH`、無ければ `~/.local/bin/cos`） |
+| `HERDR_COS_HERDR_APP` | `herdr-app` の実行ファイル（既定: `PATH`、無ければ `~/.local/bin/herdr-app`） |
+| `HERDR_COS_HC` | `hc` の実行ファイル（ロック pid 照合・端末状態取得・ラベル・`hc send` に使用） |
+| `HERDR_APP_HOME` | Herdr App のホーム（既定: `~/.config/herdr-app`）。`cos/routing.toml`・`cos/delegation.md`・`cos/watch.json`・`cos/closing/`・`cos/backups/` の基準 |
+| `COS_WORKSPACE` | COS 作業場所のルート（既定: `~/COS`）。`setup` 時の登録判定と `AGENTS.md` 配置に使用 |
+| `COS_TASK`・`COS_PROJECT`・`COS_SESSION` | `worker start`・`worker close` で `--task`・`--project` 省略時の既定値や `--parent` 判定に使用 |
+| `HC_TERMINAL_ID` | 実行元ペインの識別（自分自身を閉じない・`send-back` しないガード、`worker start` の同一タブ判定に使用） |
+
+## 終了コード
+
+| コード | 意味 | 主な発生条件 |
+| --- | --- | --- |
+| `0` | 成功 | 正常終了、`--help`、`--skill`、`task wait` の `timed_out: true`、`worker close` の `closed: false` |
+| `1` | 実行時の失敗 | `cos` / `herdr-app` の起動失敗・異常応答、JSON スキーマ不一致（`schema`）、`send_failed`、`setup` の `failed` |
+| `2` | 引数・設定の誤り | 未知コマンド・不正オプション・`--global` 指定、`own_pane`、`routing.toml` の構文誤りや `unknown_role`、`config check` 失敗、`setup` の `missing` |
+| `3` | ロック中 | コアの終了コード `3` をそのまま透過（オーケストレーターの二重起動など） |
+| `4` | 状態競合・ガード拒否 | コアの終了コード `4` の透過、`working`・`state_unknown`・`still_running`・`not_in_window`・`blocked`・`no_candidate`・`retry_limit`・`not_started`・`not_resumed`、`setup` の `conflict` |
+
+## Mod ダイアログの 7 操作
+
+**コマンドパレットから開くダイアログでは、`↑↓` で操作を選び、`Tab` で欄を移動して `Enter` で実行する**
+
+| 操作名（ダイアログ表示） | 実行される CLI | 入力欄と補足 |
+| --- | --- | --- |
+| プロジェクトを開く | `herdr-cos project open <slug> --json` | プロジェクト（slug） |
+| プロジェクトを作る | `herdr-cos project new <slug> --json` | プロジェクト（slug） |
+| オーケストレーターを再開する | `herdr-cos project resume <slug> [--new] --json` | プロジェクト（slug）＋ `続きから` / `新しい会話で` |
+| タスクを開く | `herdr-cos task open <task> --project <slug> --json` | タスク ID、プロジェクト（slug） |
+| タスクを作る | `herdr-cos task new [<task>] --project <slug> [--title <題名>] --json` | タスク ID（省略時はタイトルから）、プロジェクト（slug）、タイトル |
+| タスクを再開する | `herdr-cos task resume <task> --project <slug> [--new] --json` | タスク ID、プロジェクト（slug）＋再開候補一覧＋ `続きから` / `新しい会話で` |
+| タスクを片付ける | `herdr-cos task clean <task> --project <slug> [--yes] --json` | タスク ID、プロジェクト（slug）。計画を表示し `y` / `n` で確認後に `--yes` 実行 |

@@ -1,0 +1,55 @@
+---
+title: cos-herdr-app
+description: chief-of-staff（cos）のプロジェクトとタスクを Herdr App のスペース・タブ・ペインで扱う連携層の紹介
+---
+
+import { Aside, Card, CardGrid } from '@astrojs/starlight/components';
+
+**chief-of-staff（`cos`）のプロジェクトを Herdr App のスペース、タスクをタブ、追加ワーカーをペインとして開く連携層（CLI `herdr-cos` と Mod）**
+
+<Aside title="役割の分離">
+- プロジェクト・タスク・ロック・記録の正本はコアの `cos` が持ち、`cos-herdr-app` はスペースとタブを探して作り、その中で `cos` を起動するだけにする
+- コアとは `cos … --json` と終了コードだけでつながり、コアの内部モジュールやファイルを直接読まない（[契約の詳細](contract.mdx)）
+- ワーカーには COS の手順を注入せず、オーケストレーターが依頼・完了待ち・結果回収・`cos task` 記録を担う 2 層モデルで動く
+</Aside>
+
+## 2 層モデルの全体図
+
+**オーケストレーターが `herdr-cos` でタスクとワーカーを動かし、ワーカーは依頼本文だけに集中する**
+
+```mermaid
+flowchart TB
+  Owner["オーナー<br>コマンドパレット / 端末"] --> Orch["オーケストレーター<br>タブ orchestrator"]
+  Orch -->|herdr-cos / hc| Bridge["連携層 herdr-cos<br>スペース・タブ・ペイン操作"]
+  Bridge -->|cos ... --json| Core["COS コア cos<br>task.json・ロック・worktree"]
+  Bridge -->|tab.new / pane.split| Worker["ワーカー群（対等）<br>タブ &lt;task&gt; / ペイン"]
+```
+
+- **オーケストレーター専用手順**：オーケストレーターは `~/COS/AGENTS.md` の委任の節から `herdr-cos --skill --role orchestrator` で手順を読む。
+- **ワーカー統一・COS 非干渉**：初回ワーカー（既定の役割 `worker`）も追加ワーカー（`impl`・`review` 等）もすべて対等なワーカーとして扱う。起動・再開・再試行のいずれにも COS の手順ファイルは渡さず、ワーカーは `cos task update` を呼ばない前提で動く。
+- **返却の検知と記録**：ワーカーのターン完了や入力待ちは `herdr-cos task wait` が端末状態から検知し、オーケストレーターが `hc read` で内容を確認して `cos task update` で記録する（[待機と監視](wait-and-watch.mdx)）。
+
+## 画面との対応と命名
+
+**Herdr App の 1 プロジェクト＝1 スペース、1 タスク＝1 タブ、追加ワーカー＝タブ内ペイン**
+
+| COS の単位 | Herdr App の表示と名前 |
+| --- | --- |
+| プロジェクト | `folder` が `~/COS/projects/<slug>` のローカルスペース（名前は `<slug>`） |
+| オーケストレーター | スペース内のタブ `orchestrator`（`cos start --project <slug>`） |
+| タスク（初回ワーカー） | スペース内のタブ `<task>`（`cos task start <task> --role worker`） |
+| 追加ワーカー | タスクのタブ内の分割ペイン（名前 `<役割>:<エージェント>`、ラベル `cos.pane`） |
+
+- **判定は ID とフォルダで行う**：スペースは `folder`、稼働中オーケストレーターはコアのロック `pid`、稼働中ワーカーは `host_env.HC_TERMINAL_ID` で特定する。利用者が付け直したスペース名やタブ名は上書きしない。
+- **2 つの操作入口**：オーケストレーターは端末から CLI `herdr-cos` を使い、オーナーはコマンドパレットから開く Mod ダイアログ（7 操作）を使う。
+
+## 次に読むページ
+
+<CardGrid>
+	<Card title="導入する" icon="rocket">[はじめに](getting-started.mdx) — 環境準備、`herdr-cos setup`、`routing.toml`、Mod</Card>
+	<Card title="日々の流れ" icon="list-format">[オーケストレーターの進め方](workflow.mdx) — 作成・待機・照合・差し戻し・完了・片付け</Card>
+	<Card title="コマンドを引く" icon="laptop">[コマンドリファレンス](commands.mdx) — `herdr-cos` 全コマンドと Mod 7 操作</Card>
+	<Card title="仕組みを知る" icon="setting">[待機と監視](wait-and-watch.mdx) — `task wait` と `mod-watch.js` による検知</Card>
+	<Card title="JSON 契約" icon="document">[コアとの JSON 契約](contract.mdx) — `cos --json` 参照項目と `herdr-cos.*/1`</Card>
+	<Card title="開発と検証" icon="puzzle">[開発と検証](development.mdx) — ルール、テスト、`herdr-app check .`、未検証項目</Card>
+</CardGrid>

@@ -1,0 +1,71 @@
+---
+title: 開発と検証
+description: cos-herdr-app の開発ルール、Node 標準機能のみの CLI/Mod と独立した wiki 構成、自動テストと未実施検証の範囲
+---
+
+import { Aside, Card, CardGrid } from '@astrojs/starlight/components';
+import Tag from '../../components/Tag.astro';
+
+**CLI と Mod は依存ゼロの Node.js 標準機能だけで保ち、`wiki/` だけを独立した npm プロジェクトとして分離する。変更時は `node --test tests` と `herdr-app check .` を必ず通す**
+
+## 構成の分離と開発ルール
+
+**リポジトリルートには `package.json` を置かず、コアの責務や状態を連携層へ複製しない**
+
+<CardGrid>
+	<Card title="本体（ルート・bin・lib）" icon="laptop">
+		- CLI `bin/herdr-cos`・`lib/*.js` と Mod（`main.js`・`mod-logic.js`・`mod-watch.js`・`mod.json`）
+		- Node.js の標準機能のみで実装（外部依存パッケージを追加しない）
+		- ルートに `package.json` を置かない
+	</Card>
+	<Card title="Wiki（wiki/ 独立フォルダ）" icon="open-book">
+		- Astro + Starlight の紹介サイト専用に `wiki/package.json` と `wiki/package-lock.json` を配置
+		- 本体コードや `herdr-app check .` に影響しない独立構成
+		- `node_modules/`・`dist/`・`.astro/` は Git にコミットしない
+	</Card>
+</CardGrid>
+
+### `AGENTS.md` の主な規約
+
+| ルール | 内容 |
+| --- | --- |
+| 正本との境界 | プロジェクト・タスク・ロック・記録の判断は `cos` コアに任せ、連携層はスペース・タブ・ペイン操作と起動だけを行う |
+| 契約の同期 | `cos … --json` で参照する項目を変えたら、同じ変更で `docs/cos-json-contract.md` を更新する |
+| 文書の同期 | 挙動を変えたら `README.md` の使い方・表や該当ドキュメントを同じ変更で更新する |
+| 手順（`skill/`）の粒度 | `skill/orchestrator.md` には判断の仕方だけを書き、コマンドが機械的に守るガード（二重起動防止、作業中は閉じない等）を重ねて書かない |
+| 危険操作の承認 | `git push`・force push・ブランチ削除・本番設定（`~/.cos/`・`~/.config/herdr-app/`）の変更は事前にオーナーの承認を得る |
+
+## 自動検証の手順
+
+**本物の `cos` や本番の `~/.cos/`・Herdr App 状態を使わず、テスト用スタブと静的チェックで検証する**
+
+```sh
+# 1. リポジトリルートで単体・結合テストと Mod 静的チェックを実行
+node --test tests
+herdr-app check .
+
+# 2. wiki/ のビルドとリンク検証（ルート配置と WIKI_BASE 配置の両方）
+cd wiki
+npm ci
+npm run build
+WIKI_BASE=/cos-herdr-wiki npm run build
+```
+
+| 検証手段 | 確かめること |
+| --- | --- |
+| `node --test tests` | `tests/fakes.mjs`（関数モック）と `tests/stubs/cos`・`tests/stubs/herdr-app`（実行ファイルスタブ）を使い、CLI・計画関数・`routing.toml`・`task wait`・`task send-back`・`task retry`・`mod-watch.js`・`setup` を本番環境非依存で検証 |
+| `herdr-app check .` | `mod.json`・`main.js`・`mod-logic.js`・`mod-watch.js` が Herdr App の Mod 仕様と型・API 制約を満たしているかを検証 |
+| `npm run build`（`wiki/`） | Astro + Starlight の静的生成、Mermaid 図の変換、`starlight-links-validator` による全ページ間リンク・アンカーの整合性を検証 |
+
+## 実機 Herdr App での未実施検証 <Tag t="未検証" />
+
+**スタブと静的チェックだけでは確認できない実機 GUI 挙動は、報告に未実施である旨を明記する**
+
+<Aside type="caution" title="モック検証の境界">
+自動テスト（`node --test tests`）と `herdr-app check .` は本番の `~/.cos/` や実行中の Herdr App ウィンドウを触らない設計のため、以下の項目は実機の Herdr App 環境での目視確認が必要です。
+</Aside>
+
+- <Tag t="未検証" /> 実機 Herdr App のコマンドパレットからダイアログを開いたときの表示・フォーカス遷移（`↑↓`・`Tab`・`←→`・`Enter`・`Esc`）とトースト通知
+- <Tag t="未検証" /> 実機レイアウトでの `pane.split` 分割挙動、ログインシェル（`/bin/zsh -lic`）経由での `cos task start` / `resume` 起動、および `pane.rename`・`hc label` の画面反映
+- <Tag t="未検証" /> 実機でタスクのタブを手動で閉じた際の `mod-watch.js` タイマー発火（ウィンドウ非表示時を含む）と `cos/watch.json` 更新・通知表示
+- <Tag t="未検証" /> 実機環境で `herdr-cos setup` を実行した際の同梱レイアウト複製（`<名前>-cos`）および Mod ホットリロード（`touch -h`）

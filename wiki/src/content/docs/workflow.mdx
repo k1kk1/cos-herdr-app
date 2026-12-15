@@ -1,0 +1,120 @@
+---
+title: オーケストレーターの進め方
+description: 2 層モデルにおけるオーケストレーターの日々のワークフロー（依頼・待機・照合・差し戻し・完了・片付け）
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+**オーケストレーターは `task new` で依頼を出し、`task wait` で返却を待ち、`hc read` と成果物で照合して `cos task update`・`task done --close` までを一貫して進める**
+
+## 全体フロー
+
+**作成から待機・照合・差し戻しを回し、条件を満たしたら完了と片付けへ進む**
+
+```mermaid
+flowchart TB
+  A["1. 頼む<br>task new / worker start"] --> B["2. 待つ<br>task wait"]
+  B --> C["3. 照合・記録<br>hc read + cos task update"]
+  C -->|不足あり| D["4. 差し戻す<br>task send-back"]
+  D --> B
+```
+
+```mermaid
+flowchart TB
+  C["3. 完了条件を満たした"] --> E["5. 終える<br>task done --close"]
+  E --> F["6. 片付ける<br>task clean（承認後 --yes）"]
+  B["上限・エラー検知"] --> R["候補を切替<br>task retry"]
+  R --> B
+```
+
+<Aside title="2 層モデルの約束（ワーカー非干渉）">
+ワーカーの起動・再開・再試行では COS の手順ファイルを一切渡さず、内部サブエージェントの利用も制限しません。ワーカーは `cos task update` を呼ばない前提とし、状態・進捗・報告の記録はオーケストレーターが行います。
+</Aside>
+
+## 6 つのステップ
+
+<Steps>
+1. **頼む（`task new` / `worker start`）**
+   Goal・Context・Constraints・Done when を `brief.md` に書き、`herdr-cos task new` でタスクと初回ワーカーを起動する。同一タスクで別役割や並行ワーカーを増やすときは、担当範囲をファイルに書いて `herdr-cos worker start` を実行する（同じファイルを同時編集させない）。
+   ```sh
+   herdr-cos task new <task> --project <slug> --title "<題名>" --brief brief.md --json
+   herdr-cos worker start --role review --task <task> --project <slug> --prompt-file review.md --json
+   ```
+   起動から 1 分後に `herdr-cos status --project <slug> --json` を見て `no_response: true` なら `hc read <端末>` で画面を確かめる。初回リポジトリの信頼確認や hook 確認で止まっていたら、自動で承認せずオーナーに確認する。
+
+2. **待つ（`task wait`）**
+   `herdr-cos task wait` でワーカーのターン完了や入力待ち・エラー・終了を待つ。返ってきた `tasks[].event` と `tasks[].session.terminal` で次の行動を決める（`timed_out: true` なら `status` を確認してもう一度待つ）。
+   ```sh
+   herdr-cos task wait <task> --project <slug> --timeout 540 --json
+   ```
+
+3. **受け取り・照合・記録（`hc read` ＆ `cos task update`）**
+   `hc read <端末>` でワーカーの応答を読み、`brief.md` の Done when を 1 つずつ成果物（差分・テスト結果等）で確かめる。必要に応じて応答や確認結果を `tasks/<task>/reports/` に保存し、`cos task update` で記録する。受け取り終えた個別ワーカーのペインは `herdr-cos worker close` で閉じてよい。
+   ```sh
+   hc read <端末>
+   cos task update <task> --project <slug> --session <sN> --note "<要点>" --progress 1/2 --report <file> --json
+   herdr-cos worker close <sN> --task <task> --project <slug> --json
+   ```
+
+4. **差し戻す・候補を切り替える（`task send-back` / `task retry`）**
+   完了条件を満たしていなければ、不足点と求める結果をファイルに書き（1 行目が要点として `events` に残る）、`herdr-cos task send-back` で戻して 2 に戻る。稼働中ワーカーには純粋な差し戻し本文だけを端末へ送り、停止中なら再開して渡す。上限やエラーで止まったときは `herdr-cos task retry` で次の候補に切り替える。
+   ```sh
+   herdr-cos task send-back <task> --project <slug> --message-file feedback.md --json
+   herdr-cos task retry <task> --project <slug> --session <sN> --json
+   ```
+
+5. **終える（`task done --close`）**
+   すべての完了条件を満たしたら、タブを閉じて完了を記録する。
+   ```sh
+   herdr-cos task done <task> --project <slug> --close --json
+   ```
+   `working` で断られたら返ってきた `sessions[].terminal` を `hc wait <端末> --timeout 540` で待ってから再実行する。`state_unknown` なら `hc read <端末>` で手が空いているのを確認し、`hint` の方法（`/exit` や `/quit`）で CLI を終わらせて再実行する。
+
+6. **片付ける（`task clean`）**
+   成果が取り込み済みでオーナーが片付けを許可したら、まず `--yes` なしで計画を取得して提示し、承認を得てから `--yes` で実行する。`--force` はオーナーが明示したときだけ使う。
+   ```sh
+   herdr-cos task clean <task> --project <slug> --json
+   herdr-cos task clean <task> --project <slug> --yes --json
+   ```
+</Steps>
+
+## `task wait` の結果に応じた判断
+
+| `tasks[].event` | 次にすること |
+| --- | --- |
+| `worker_idle` | ステップ 3 へ進み、`hc read <端末>` で応答と成果物を確認する |
+| `waiting` | ステップ 3 へ進み、確認や質問なら回答を書いて `task send-back` で返すかオーナーへ確認する |
+| `worker_blocked`・`worker_error` | `hc read <端末>` で原因を確認。上限やエラーなら `task retry` で次の候補へ切り替え、許可の判断が必要なら `cos task update --status waiting` を記録してオーナーに確かめる |
+| `worker_stopped`・`worker_interrupted` | `hc read <端末>` と成果物を確認。完了していればステップ 3 へ、途中なら `task resume`（上限終了なら `task retry`）で続ける |
+| `tab_closed`・`finished` | オーナーか他者が終了させた状態。勝手に再開しない |
+
+- `task retry` や `worker start --retry-of` が `no_candidate`・`retry_limit` で止まったら、別手段で強行せず `cos task update <task> --project <slug> --status waiting --note "<要点>"` を記録してオーナーに知らせる。
+- 検知の詳しい仕組みは[待機と監視](wait-and-watch.mdx)を参照。
+
+## 依頼・報告ファイルと再開
+
+**依頼は `brief.md` と `briefs/` に残り、完了後や片付け後でも `task resume` で再開できる**
+
+| ファイル | 書く人と使われ方 |
+| --- | --- |
+| `tasks/<task>/brief.md` | オーケストレーターが `task new --brief` で 1 回だけ書く。初回ワーカーの最初の指示に入る |
+| `tasks/<task>/briefs/<sN>-<役割>.md` | `--prompt-file` で渡した依頼の控えをコアが保存する（再開・再試行の新しい会話ではパスが渡る） |
+| `tasks/<task>/reports/<sN>-<役割>-<回数>.md` | 必要に応じてオーケストレーターが保存し、`cos task update --report` で記録する |
+
+### 起動し直し（再開と新しい会話）
+
+| 対象 | 同じ会話で再開 | 新しい会話で起動 |
+| --- | --- | --- |
+| オーケストレーター | `herdr-cos project resume <slug>` | `herdr-cos project resume <slug> --new` |
+| タスクのワーカー | `herdr-cos task resume <task> --project <slug>` | `herdr-cos task resume <task> --project <slug> --new` |
+
+- 完了（`done`）や片付け（`cleaned`）の後でも `task resume` で `active` に戻して再開できる（片付け後はコアが同じ場所に worktree を作り直す）。
+- オーケストレーターの会話が長くなったら、区切りで終わらせてから `herdr-cos project resume <slug> --new` で新しい会話へ切り替えるようオーナーに勧められる。
+
+### オーケストレーター手順の読み込み
+
+`herdr-cos setup` が `~/COS/AGENTS.md` の目印（`<!-- herdr-cos:start -->`〜`<!-- herdr-cos:end -->`）の間に「Herdr App での委任」の節を配置します。オーケストレーターは `HC_TERMINAL_ID` がある端末で動くときに次を実行して最新の手順（`skill/orchestrator.md` と任意の `delegation.md`）を読みます。
+
+```sh
+herdr-cos --skill --role orchestrator
+```

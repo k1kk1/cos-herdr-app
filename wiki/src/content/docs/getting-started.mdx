@@ -1,0 +1,112 @@
+---
+title: はじめに
+description: cos-herdr-app の必要環境、herdr-cos setup による導入、routing.toml と Mod の使い方
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+**Herdr App を開いた状態で `cos project new` と `herdr-cos setup` を実行すれば、CLI・Mod・監視・委任ルールが一式そろう**
+
+## 必要なもの
+
+| 項目 | 要件 |
+| --- | --- |
+| macOS と Herdr App | `herdr-app` と `hc` を入れた Mac（ウィンドウを開いておく） |
+| `cos` コア | chief-of-staff の `cos`（`~/.cos/config.toml` と `~/.cos/memory.toml` を設定済み） |
+| エージェント CLI | Claude Code・Codex・Pi・Antigravity のいずれか 1 つ以上 |
+| 実行基盤 | Node.js（CLI と Mod は標準機能のみで動作）と Git |
+
+## 導入と `herdr-cos setup`
+
+**clone と COS 登録を `cos project new` で行い、残りのリンク・設定・監視の配置を `herdr-cos setup` に任せる**
+
+<Steps>
+1. Herdr App を起動した状態で、リポジトリを COS プロジェクトとして clone・登録する
+   ```sh
+   cos project new cos-herdr-app --clone https://github.com/k1kk1/cos-herdr-app.git --memory
+   ```
+2. 続けて `herdr-cos setup` を実行し、足りない項目だけを自動配置する
+   ```sh
+   ~/COS/projects/cos-herdr-app/repos/cos-herdr-app/bin/herdr-cos setup
+   ```
+3. 出力の `→` に残った手順（`cos hook install <agent>` など）があれば実施し、もう一度 `herdr-cos setup` で確認する
+4. 準備がそろったらプロジェクトを開く
+   ```sh
+   herdr-cos project open <slug>
+   ```
+</Steps>
+
+### `setup` と `setup --check` が確かめる項目
+
+| 項目 | 足りないときの動き（`setup`） |
+| --- | --- |
+| `cos`・COS 登録・既定エージェント | `cos` が動かないか `repos/` 外にあればそこで止める（`repos/` 内で未登録なら登録） |
+| Mod / CLI リンクと `herdr-app check` | `~/.config/herdr-app/mods/herdr-cos` と `~/.local/bin/herdr-cos` を作成し Mod を検査 |
+| `routing.toml` | `~/.config/herdr-app/cos/routing.toml` が無ければ `config.example/routing.toml` を写す |
+| 手で閉じたタブの見張り（レイアウト） | 表示中のレイアウトの `floating` に不可視ブロックを追加（同梱レイアウトなら `<名前>-cos` に複製して切替） |
+| 見張りの動き（`watcher`） | `cos/watch.json` を読み、起動中かつ `herdr-cos` を実行できるか確認 |
+| `~/COS/AGENTS.md` の委任の節 | `<!-- herdr-cos:start -->`〜`<!-- herdr-cos:end -->` の間だけを更新（外側の文章は変更しない） |
+| 記憶の入口（`hooks`） | 導入済み CLI（claude・codex・pi）の `cos hook status` を確認し、不足があればコマンドを示す |
+
+<Aside title="安全ガードと --check">
+- `herdr-cos setup --check` は何も書き換えずに 12 項目の状態だけを確認します。
+- 書き換え前のレイアウトと `AGENTS.md` は `~/.config/herdr-app/cos/backups/` に控えを残します。別の場所を指すリンクや既存の `routing.toml`、個人設定（`~/.cos/config.toml` 等）は変更しません。
+- 終了コードは `0`（そろっている）・`2`（不足あり）・`4`（競合など人が判断するもの）・`1`（実行失敗）です。
+</Aside>
+
+## `routing.toml` とエージェントの選び方
+
+**役割ごとの候補エージェントと再試行の上限は `${HERDR_APP_HOME:-~/.config/herdr-app}/cos/routing.toml` で決める**
+
+`config.example/routing.toml` を写して自分の端末の CLI に合わせて編集します。外部パッケージを使わない簡易パーサのため、表（`[a.b]`）・文字列・文字列の配列・整数だけを記述します。
+
+```toml
+schema = 1
+
+[models.claude]
+agent = "claude"
+
+[models.codex]
+agent = "codex"
+
+[models.gemini-4-neon]
+agent = "antigravity"
+model = "gemini-4-neon"
+
+[roles.worker]
+candidates = ["claude", "codex", "gemini-4-neon"]
+
+[roles.impl]
+candidates = ["codex", "claude", "gemini-4-neon"]
+
+[roles.review]
+candidates = ["claude", "codex", "gemini-4-neon"]
+differ_from = "impl"
+
+[fallback]
+max_chain = 3
+```
+
+| 仕組み | 働き |
+| --- | --- |
+| `[roles.worker]` と先頭候補 | `task new`・`task open` の既定の役割は `worker` で、`[roles.<役割>]` の先頭候補を使う（定義が無ければ `cos` 既定） |
+| `differ_from` | クロスレビュー等で指定した役割（番号付きを含む）が使ったエージェントの候補を飛ばす（報告なしで置き換えられたセッションは数えない） |
+| `[fallback] max_chain` | `task retry` や `worker start --retry-of` の再試行連鎖の上限（既定 `3`）。上限到達時は `retry_limit`（4）で停止する |
+| 検査と確認 | `herdr-cos config check` で構文・参照・`cos` 側の対応エージェントを検査（問題があれば終了コード `2`）、`herdr-cos routing` で解決結果を表示 |
+
+```sh
+herdr-cos config check       # routing.toml と各エージェントの起動可否を検査
+herdr-cos routing --role impl  # 指定した役割の候補順を表示
+```
+
+## Mod とコマンドパレット
+
+**オーナーはコマンドパレットからダイアログを開き、プロジェクトとタスクの 7 操作を GUI で実行できる**
+
+Herdr App のコマンドパレットで **「COS: プロジェクト・タスクを開く／作る／再開する／片付ける…」** を選ぶと、`herdr-cos` Mod のダイアログが開きます。Mod 自身は COS の判断を持たず、入力を `bin/herdr-cos … --json` へ渡して結果を通知します。
+
+- **操作の選択**：`↑↓` で 7 操作を選び、`Tab` で入力欄や再開モード（`続きから` / `新しい会話で`、`←→` で切替）を移動、`Enter` で実行します（[7 操作の一覧](commands.mdx#mod-ダイアログの-7-操作)）。
+- **プロジェクトの自動補完**：いま開いているスペースの `folder` が `…/COS/projects/<slug>` なら、プロジェクト欄に `<slug>` が自動入力されます。
+- **タスク再開の一覧**：`タスクを再開する` では `herdr-cos task resumable --json` の結果（手で閉じて完了になったタスクが先頭）が候補一覧に出ます。
+- **片付けの確認画面**：`タスクを片付ける` ではまず計画だけを取得し、削除対象の worktree・ブランチ・閉じるタブを表示して `y`（片付ける）か `n`（やめる）で確認します。
+- **独自の委任ルール**：`${HERDR_APP_HOME:-~/.config/herdr-app}/cos/delegation.md` を置くと、`herdr-cos --skill --role orchestrator` の出力末尾に自動で結合されます。

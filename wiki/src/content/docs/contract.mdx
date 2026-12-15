@@ -1,0 +1,81 @@
+---
+title: コアとの JSON 契約
+description: herdr-cos が参照する cos --json スキーマ（cos.task/1・cos.task-list/1 等）と herdr-cos.*/1 出力スキーマ一覧
+---
+
+import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
+
+**`herdr-cos` は `cos … --json` が返す JSON と終了コードだけでコアと接続し、すべてのコマンド出力を `herdr-cos.*/1` スキーマで統一する**
+
+<Aside title="正本と厳格なチェック">
+- 契約の正本は chief-of-staff 側の設計書（`docs/orchestrator/cos-project-task-design.md`）、連携層側の控えはリポジトリの `docs/cos-json-contract.md` です。
+- `schema` は `<名前>/<メジャー番号>` として検証し、未対応のメジャー番号が来たら即座に停止します（`error.code: "schema"`、終了コード `1`）。
+- コアが `ok: false`・`cos.error/1`・非 0 終了コードのいずれかを返したら Herdr App には一切操作せず、コアの `error` と終了コードをそのまま返します。
+</Aside>
+
+## コアから読む `cos.*/1` スキーマ
+
+**対応するコアのメジャー版はすべて `/1` で、特に `cos.task/1` と `cos.task-list/1` のセッション情報とロック状態に依存する**
+
+<Tabs>
+<TabItem label="cos.task/1">
+
+| 参照項目 | 使うコマンドと用途 |
+| --- | --- |
+| `task.id`・`scope`・`project`・`status`・`title` | タスク特定、`--global` 拒否、状態遷移の事前チェック |
+| `task.progress`（`note` 等）・`task.report`・`reply.closed_by` | `task wait` の返却情報、`task send-back` の復元用メモ、`tab_closed` 判定 |
+| `sessions[].id`・`role`・`agent`・`model`・`parent` | `worker start`・`status`・`task retry`・`worker close` の対象選択と一覧表示 |
+| `sessions[].running`・`interrupted`・`started_at`・`ended_at` | 稼働・停止・中断判定、`task done --close` / `worker close` / `task tab-closed` の停止待機 |
+| `sessions[].host_env.HC_TERMINAL_ID` | タブ・ペインの突き合わせ（名前ではなく端末 ID で照合） |
+| `sessions[].retry_of`・`sessions[].report` | `routing.toml` の再試行連鎖長（`max_chain`）と `differ_from` の除外判定 |
+
+</TabItem>
+<TabItem label="cos.task-list/1">
+
+| 参照項目 | 使うコマンドと用途 |
+| --- | --- |
+| `tasks[].id`・`project`・`title`・`status` | `status`・`task wait`（対象省略時）・`task resumable`・`task tab-closed` の候補抽出 |
+| `tasks[].progress{done, total, note}` | `status` の進捗表示 |
+| `tasks[].running_sessions` | `status` の稼働数表示、`task resumable` の稼働 0 件フィルタ |
+| `tasks[].interrupted`・`closed_by`・`updated_at` | `status` の「中断」「手で閉じて完了」表示、`task resumable` の優先順位ソート |
+
+</TabItem>
+<TabItem label="その他の cos.*/1">
+
+| スキーマ | 参照項目と用途 |
+| --- | --- |
+| `cos.project/1` | `project.slug`・`workspace`（絶対パス）・`orchestrator.running`・`orchestrator.pid`（ロック pid 照合） |
+| `cos.project-list/1` | `projects[].slug`・`workspace`・`memory_id`（`setup` の登録確認） |
+| `cos.launch-plan/1` | `resume.from`・`resume.conversation`・`resume.status`・`resume.worktrees[].path`・`record.agent`・`record.role`・`warnings[]`（起動・再開前の無副作用検証） |
+| `cos.clean-plan/1` | `task`・`project`・`status`・`worktrees[]`・`branches[]`・`blocked_by[]`（片付け計画とブロック判定） |
+| `cos.error/1` | `error{code, message, hint}` と `exit`（`config check` では `unsupported_agent` で非対応エージェントを判定） |
+
+</TabItem>
+</Tabs>
+
+### 例外：JSON を使わない呼び出し
+
+- `setup` の `hooks` 確認だけは `cos hook status <agent>` の標準出力文字列に `installed=yes` と `mcp=yes` が含まれるかで判定します。
+- 止まったオーケストレーターのペイン判定は `hc get` の起動 `argv`（`start --project <slug>`）と `/bin/ps` のプロセス親子関係で行い、コアには問い合わせません。
+
+## `herdr-cos.*/1` 出力スキーマ一覧
+
+**`--json` を付けると標準出力へ 1 つの JSON オブジェクトを出力する（成功時は `ok: true`、失敗時は `herdr-cos.error/1`）**
+
+| schema | 主なフィールド |
+| --- | --- |
+| `herdr-cos.project/1` | `action`, `project{slug, workspace}`, `core`, `space`, `tab`, `orchestrator`, `resume?`, `hint?`, `steps[]` |
+| `herdr-cos.task/1` | `action`, `task{id, project, status, title}`, `project`, `core`, `space`, `tab`, `worker`, `retry?`, `resume?`, `session?`, `hint?`, `steps[]` |
+| `herdr-cos.worker/1` | `action`, `task{id, project}`, `role`, `worker`, `choice{agent, model, effort, source, candidates, skipped}`, `placement{method, tab, pane, terminal, name}`, `session`, `no_response`, `steps[]` |
+| `herdr-cos.status/1` | `project`, `tasks[{id, project, title, status, progress, running_sessions, interrupted, closed_by, tab, sessions[{…, no_response, live{terminal, pane, name, state}}]}]`, `host` |
+| `herdr-cos.task-done/1` | `task{id, project, status}`, `tab`, `close{closed, ask?, step?}`, `steps?` |
+| `herdr-cos.task-wait/1` | `timed_out`, `tasks[{id, project, status, event, session{id, role, agent, terminal}, note, report}]`, `pending[{id, project, status}]`, `host` |
+| `herdr-cos.send-back/1` | `task{id, project, status}`, `delivered`（`sent` / `resumed`）, `session`, `note`, `steps[]` |
+| `herdr-cos.task-clean/1` | `state`（`planned` / `declined` / `cleaned` / `already_cleaned`）, `task`, `tab`, `plan{worktrees, branches}`, `question`, `steps[]` |
+| `herdr-cos.worker-close/1` | `task{id, project}`, `session{id, role, agent}`, `closed`, `pane`, `steps[]` |
+| `herdr-cos.resumable/1` | `project`, `tasks[{id, project, title, status, closed_by, interrupted, updated_at}]` |
+| `herdr-cos.tab-closed/1` | `recorded`, `reason`（`closed_by_command` / `no_task` / `session_running` / `not_closed_by_hand` / `null`）, `task` |
+| `herdr-cos.routing/1` | `source`, `roles{<役割>:{candidates[{alias, agent, model, effort}], differ_from}}`, `fallback{max_chain}` |
+| `herdr-cos.config-check/1` | `ok`, `source`, `expected?`, `problems[{where, message}]`, `agents[{agent, known}]`, `hint?`, `exit?` |
+| `herdr-cos.setup/1` | `ok`, `check_only`, `repo`, `steps[{name, state, detail, hint}]`, `exit` |
+| `herdr-cos.error/1` | `ok: false`, `error{code, message, hint}`, `exit`, `core`, `sessions?`, `steps[]` |
